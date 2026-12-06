@@ -1,0 +1,14 @@
+{
+  "name": "career-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An offline timeline viewer for mycareer.be career-history PDFs",
+  "scripts": {
+    "build:pdf": "node build-pdf.mjs",
+    "test": "node --test career-data.test.js career-pdf.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "pdfjs-dist": "6.5.438"
+  }
+}

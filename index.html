@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Import a mycareer.be career-history PDF into a private, offline horizontal timeline.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Career Atlas | Fictional demo &amp; PDF import</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/pdfjs/pdf.min.js" defer></script>
+  <script src="vendor/pdfjs/pdf.worker.min.js" defer></script>
+  <script src="career-data.js" defer></script>
+  <script src="demo-data.js" defer></script>
+  <script src="career-pdf.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="icon-definitions" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12a21 21 0 0 0 18 0M12 11v4"/></symbol>
+      <symbol id="i-graduate" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6M22 9v7"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8M15 8v8"/></symbol>
+      <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3ZM9 7h6M9 11h6M9 15h3"/></symbol>
+      <symbol id="i-document" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6ZM14 3v6h6M8 13h8M8 17h5"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/></symbol>
+      <symbol id="i-buildings" viewBox="0 0 24 24"><path d="M3 21V5h10v16M13 10h8v11M1 21h22M6 8h1M9 8h1M6 12h1M9 12h1M6 16h1M9 16h1M16 13h2M16 17h2"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-warning" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3ZM12 9v5M12 17h.01"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7v-7ZM17 11h.01"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="app-error" class="app-error" role="alert" hidden></div>
+  <noscript><div class="app-error">Enable JavaScript to explore the career timeline. All data and scripts are local; no internet connection is needed.</div></noscript>
+
+  <header class="app-header">
+    <a class="brand" href="#main-content" aria-label="Career Atlas home">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      career<span class="brand-light">atlas</span><span class="brand-period">.</span>
+    </a>
+    <div class="header-actions">
+      <span class="private-badge"><svg class="icon"><use href="#i-lock"/></svg> Private &amp; local</span>
+      <details class="export-menu" id="export-menu">
+        <summary class="button button-dark"><svg class="icon"><use href="#i-download"/></svg> Export <span class="dropdown-caret" aria-hidden="true"></span></summary>
+        <div class="export-options">
+          <span class="menu-caption">ALL SOURCE DATA</span>
+          <button id="export-csv"><svg class="icon"><use href="#i-document"/></svg> Download CSV <small id="export-csv-note">All source rows + annual summaries</small></button>
+          <button id="export-json"><svg class="icon"><use href="#i-download"/></svg> Download JSON <small>Original rows + source notes</small></button>
+          <hr>
+          <button id="print-view"><svg class="icon"><use href="#i-print"/></svg> Print visible records <small>Current filters apply</small></button>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow"><span class="tiny-line"></span> <span id="owner-name">FICTIONAL EXAMPLE</span> <span class="eyebrow-separator">/</span> CAREER HISTORY</div>
+        <h1 id="page-title">Your career,<br><span>in perspective.</span></h1>
+        <p class="hero-description">Explore source-reported activity, leave, and annual status.<br>Every recorded chapter, in one continuous view.</p>
+      </div>
+      <div class="hero-meta">
+        <div class="range-stamp"><b id="range-first"></b><span aria-hidden="true"></span><b id="range-last"></b></div>
+        <div class="source-stamp"><svg class="icon"><use href="#i-document"/></svg> <span id="source-label">Fictional example - no personal data</span></div>
+        <div class="source-subtext"><span id="source-page-count">Source pages</span> <span aria-hidden="true">&middot;</span> Exact source dates <span aria-hidden="true">&middot;</span> No inferred roles</div>
+      </div>
+    </section>
+
+    <section class="import-panel" id="import-panel" aria-labelledby="import-heading" aria-busy="false">
+      <div>
+        <span class="source-mode" id="source-mode">FICTIONAL DEMO</span>
+        <h2 id="import-heading">Make this timeline yours.</h2>
+        <p>Import a readable English mycareer.be career-history PDF. Processing stays in your browser; nothing is uploaded to a server.</p>
+      </div>
+      <div class="import-actions">
+        <label class="button button-dark pdf-picker"><svg class="icon"><use href="#i-document"/></svg> Import career PDF<input id="pdf-upload" type="file" accept=".pdf,application/pdf" aria-label="Import a mycareer.be career-history PDF"></label>
+        <button id="load-demo" class="small-button" type="button">Reset to fictional demo</button>
+      </div>
+      <p id="import-status" class="import-status" role="status" aria-live="polite">All names, employers, dates, and personal history in this example are fictional.</p>
+      <div id="import-progress" class="import-progress" hidden><progress id="pdf-progress" aria-label="PDF import progress"></progress></div>
+      <p id="import-error" class="import-error" role="alert" hidden></p>
+    </section>
+
+    <section class="stats-grid" aria-label="Career source overview" aria-describedby="stats-explainer">
+      <article class="stat-card">
+        <span class="stat-icon"><svg class="icon"><use href="#i-calendar"/></svg></span>
+        <div><div class="stat-number" id="stat-years">-</div><h2>Calendar years</h2><p id="calendar-years-note">Reported year range; not tenure</p></div>
+      </article>
+      <article class="stat-card">
+        <span class="stat-icon"><svg class="icon"><use href="#i-buildings"/></svg></span>
+        <div><div class="stat-number" id="stat-employers">-</div><h2>Named employers</h2><p>From detailed source entries</p></div>
+      </article>
+      <article class="stat-card">
+        <span class="stat-icon"><svg class="icon"><use href="#i-document"/></svg></span>
+        <div><div class="stat-number" id="stat-records">-</div><h2>Detailed source rows</h2><p id="unique-record-note">Repeated rows are preserved</p></div>
+      </article>
+      <article class="stat-card">
+        <span class="stat-icon"><svg class="icon"><use href="#i-briefcase"/></svg></span>
+        <div><div class="stat-number" id="stat-status">-</div><h2>Reported years</h2><p id="status-years-note">Annual summaries as reported</p></div>
+      </article>
+      <article class="stat-card" data-category="employment">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-briefcase"/></svg></span>
+        <div><div class="stat-number" id="stat-activity-reported">-</div><h2>Reported activity days</h2><p id="activity-reported-note">Day counts supplied in reporting windows</p></div>
+      </article>
+      <article class="stat-card" data-category="leave">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-pause"/></svg></span>
+        <div><div class="stat-number" id="stat-leave-reported">-</div><h2>Reported leave days</h2><p id="leave-reported-note">All counted leave &amp; other entries</p></div>
+      </article>
+      <article class="stat-card" data-category="employment">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-calendar"/></svg></span>
+        <div><div class="stat-number" id="stat-activity-calendar">-</div><h2>Activity calendar days</h2><p id="activity-calendar-note">Calculated coverage of supplied intervals</p></div>
+      </article>
+      <article class="stat-card" data-category="leave">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-calendar"/></svg></span>
+        <div><div class="stat-number" id="stat-leave-calendar">-</div><h2>Leave calendar days</h2><p id="leave-calendar-note">Calculated coverage of all leave &amp; other intervals</p></div>
+      </article>
+      <article class="stat-card">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-briefcase"/></svg></span>
+        <div><div class="stat-number" id="stat-activity-years">-</div><h2>Years with activity</h2><p>Years with employment or student-work details</p></div>
+      </article>
+      <article class="stat-card" data-category="leave">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-pause"/></svg></span>
+        <div><div class="stat-number" id="stat-leave-types">-</div><h2>Detailed leave types</h2><p>Distinct source descriptions across all leave &amp; other rows</p></div>
+      </article>
+      <article class="stat-card">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-warning"/></svg></span>
+        <div><div class="stat-number" id="stat-overlap-days">-</div><h2>Calendar overlap days</h2><p id="overlap-days-note">Dates shared by supplied activity and leave intervals</p></div>
+      </article>
+      <article class="stat-card">
+        <span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-document"/></svg></span>
+        <div><div class="stat-number" id="stat-undetailed-years">-</div><h2>Years without details</h2><p id="undetailed-years-note">Unlisted or annual-status-only years</p></div>
+      </article>
+      <p id="stats-explainer" class="stats-explainer"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>Full extract, regardless of filters. Activity includes student work; leave includes all leave &amp; other entries. Calendar coverage includes weekends but excludes counted windows and undated annual flags. Reported counts stay separate: do not add the totals or read them as exact worked/not-worked days. A dash means no data was supplied for that measure.</span></p>
+    </section>
+
+    <section class="timeline-section" aria-labelledby="timeline-heading">
+      <div class="section-heading">
+        <div><div class="eyebrow section-eyebrow">EXPLORE YOUR HISTORY</div><h2 id="timeline-heading">The complete timeline</h2></div>
+        <button class="text-button" id="open-guide"><svg class="icon"><use href="#i-info"/></svg> How to read this</button>
+      </div>
+
+      <div class="timeline-shell">
+        <div class="filter-toolbar">
+          <label class="search-box" for="timeline-search">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <input id="timeline-search" type="search" autocomplete="off" placeholder="Search an employer, year, or leave..." aria-label="Search timeline">
+            <button id="clear-search" class="icon-button" type="button" aria-label="Clear search" hidden><svg class="icon"><use href="#i-close"/></svg></button>
+          </label>
+          <div class="category-filters" id="category-filters" role="group" aria-label="Visible record categories"></div>
+          <button class="text-button reset-button" id="reset-filters">Reset</button>
+        </div>
+
+        <div class="overview-wrap">
+          <div class="overview-heading"><span>THE WHOLE PICTURE</span><span>Click any year to jump</span></div>
+          <div class="overview" id="overview" role="group" aria-label="Navigate the full career timeline">
+            <div id="overview-years" class="overview-years"></div>
+            <div id="overview-window" class="overview-window" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="navigation-bar">
+          <div class="time-navigation">
+            <button class="small-button" id="go-first">First year</button>
+            <button class="icon-button" id="scroll-back" aria-label="Scroll timeline left"><svg class="icon flip"><use href="#i-chevron"/></svg></button>
+            <span id="visible-range" class="visible-range" aria-live="polite"></span>
+            <button class="icon-button" id="scroll-forward" aria-label="Scroll timeline right"><svg class="icon"><use href="#i-chevron"/></svg></button>
+            <button class="small-button" id="go-latest">Latest year</button>
+          </div>
+          <div class="view-controls">
+            <label class="jump-control">Jump to <select id="jump-year" aria-label="Jump to year"></select></label>
+            <div class="zoom-control" role="group" aria-label="Timeline zoom">
+              <button class="icon-button" id="zoom-out" aria-label="Zoom out"><svg class="icon"><use href="#i-minus"/></svg></button>
+              <output id="zoom-value">100%</output>
+              <button class="icon-button" id="zoom-in" aria-label="Zoom in"><svg class="icon"><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <div id="no-results" class="no-results" role="status" hidden>
+          <svg class="icon"><use href="#i-search"/></svg>
+          <span>No source entries match these filters. The year axis stays complete.</span>
+          <button class="text-button" id="reset-empty">Reset filters</button>
+        </div>
+
+        <div class="timeline-workspace">
+          <div class="timeline-main">
+            <div id="timeline-viewport" class="timeline-viewport" tabindex="0" role="region" aria-label="Horizontally scrollable career timeline" aria-describedby="timeline-help">
+              <div id="timeline-track" class="timeline-track"></div>
+            </div>
+            <div class="timeline-bottom">
+              <span id="timeline-help"><svg class="icon"><use href="#i-arrow"/></svg> Drag the background, use Shift + scroll, or focus here and use arrow keys.</span>
+              <span id="visible-meta" aria-live="polite"></span>
+            </div>
+          </div>
+          <aside id="record-inspector" class="record-inspector" aria-label="Selected record details" aria-live="polite"></aside>
+        </div>
+      </div>
+      <div class="interpretation-note"><svg class="icon"><use href="#i-info"/></svg><p>Solid bands show supplied date intervals. <span class="hatch-sample" aria-hidden="true"></span> Hatched bands show reporting windows with a day count, not continuous coverage. Annual status alone does not establish an employer.</p></div>
+    </section>
+
+    <section class="employers-section" aria-labelledby="employer-heading">
+      <div class="section-heading">
+        <div><h2 id="employer-heading">The organizations along the way<span class="heading-count" id="employer-heading-count">-</span></h2><p>Named in the detailed entries. Select an employer to explore its records.</p></div>
+        <span class="subtle-label">SOURCE-REPORTED, NOT INFERRED</span>
+      </div>
+      <div class="employer-grid" id="employer-directory"></div>
+    </section>
+
+    <details class="reading-notes" id="reading-notes">
+      <summary><span><svg class="icon"><use href="#i-document"/></svg> A faithful view, not a reconstructed CV.</span><span class="notes-summary-end">Source notes &amp; limitations <svg class="icon"><use href="#i-chevron"/></svg></span></summary>
+      <div class="notes-content"><ol id="inline-notes"></ol><p class="source-filename">Source: <strong id="inline-source-filename">Attached career extract</strong> &middot; <span id="inline-source-pages">Source pages</span></p></div>
+    </details>
+  </main>
+
+  <footer class="app-footer"><span class="footer-brand">career atlas<span>.</span></span><span>Your history stays here. No uploads, analytics, or external resources.</span><span id="footer-range"></span></footer>
+
+  <dialog id="source-dialog" class="source-dialog" aria-labelledby="source-dialog-heading">
+    <div class="dialog-heading"><span class="eyebrow">SOURCE &amp; INTERPRETATION</span><button type="button" class="icon-button" data-close-guide aria-label="Close source guide"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <h2 id="source-dialog-heading">The detail matters.</h2>
+    <p id="guide-description">This timeline separates supplied intervals, counted days within reporting windows, and annual status summaries.</p>
+    <div class="guide-legend"><span><i class="solid-sample"></i> Supplied date interval</span><span><i class="hatch-sample"></i> Reporting window</span><span><i class="summary-sample"></i> Year-level information</span></div>
+    <ol id="dialog-notes"></ol>
+    <div class="dialog-footer"><span>Source: <span id="dialog-source-filename">Attached career extract</span></span><button type="button" class="button button-dark" data-close-guide>Got it</button></div>
+  </dialog>
+</body>
+</html>

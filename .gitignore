@@ -1,0 +1,6 @@
+node_modules
+.env
+.env.*
+*.pdf
+career-atlas.csv
+career-atlas.json
