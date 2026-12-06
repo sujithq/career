@@ -116,6 +116,7 @@ source is separated by responsibility:
 - `src/exporters`: privacy-safe CSV/JSON generation and local download.
 - `src/ui`: session state, rendering, controls, and import/export orchestration.
 - `src/styles`: application styling.
+- `assets/brand`: vector masters for the Career Atlas web icon and social card.
 - `tests/fixtures`: synthetic, redacted page fixtures for both supported layouts.
 
 PDF bytes and extracted model references stay in the active browser session.
@@ -137,11 +138,32 @@ npm test
 npm run test:e2e
 npm run build
 npm run privacy:check
+npm run assets:check
 ```
 
 `npm run check` runs the full local quality, browser, build, and privacy gates.
 [Playwright](https://playwright.dev/) generates synthetic PDFs from the
 version-controlled fixtures; real PDFs are never used in tests.
+
+## Web assets
+
+The browser and installable-app graphics are generated from the same three-node
+timeline mark, purple palette, and neutral paper surfaces used by the UI. The
+source masters live in `assets/brand`; `npm run assets:web` uses
+[Sharp](https://sharp.pixelplumbing.com/) to create the deployable files in
+`public/`:
+
+- multi-resolution `favicon.ico` (16, 32, 48, and 64 pixels);
+- scalable `favicon.svg` plus 16- and 32-pixel PNG favicons;
+- 180-pixel Apple touch icon;
+- 192- and 512-pixel standard app icons plus a safe-zone 512-pixel maskable icon;
+- 1200 × 630 Open Graph/social preview; and
+- `site.webmanifest` for the installable web app identity.
+
+Vite copies only deployable files from `public/` into `dist`; the vector masters
+and generation scripts are not published. Run `npm run assets:web` after editing
+the brand masters. `npm run assets:check` validates the generated dimensions,
+ICO frame table, manifest icon links, and production metadata references.
 
 ## GitHub Pages
 
