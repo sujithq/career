@@ -79,4 +79,69 @@ describe("English mycareer.be layouts", () => {
       { label: "EARLY HOLIDAY PAY", amount: "EUR 300.00" }
     ]);
   });
+
+  it("retains an additional redacted synthetic financial column", () => {
+    const pages = structuredClone(financialFixture.pages);
+    pages[1]?.items.push(
+      {
+        str: "OTHER FINANCIAL FIELD",
+        x: 540,
+        y: 715,
+        height: 8
+      },
+      {
+        str: "SYNTHETIC REDACTED VALUE",
+        x: 540,
+        y: 700,
+        height: 8
+      }
+    );
+
+    const model = parse(pages, "redacted-financial-regression.pdf");
+    const finance = model.records.find((record) => record.category === "financial");
+    expect(finance?.financialDetails).toContainEqual({
+      label: "OTHER FINANCIAL FIELD",
+      amount: "SYNTHETIC REDACTED VALUE"
+    });
+  });
+
+  it("reconstructs a split early-holiday-pay header as one field", () => {
+    const pages = structuredClone(financialFixture.pages);
+    const header = pages[1]?.items.find((item) => item.str === "EARLY HOLIDAY PAY");
+    if (!header) throw new Error("Synthetic financial header is missing");
+    header.str = "EARLY HOLIDAY";
+    pages[1]?.items.push({
+      str: "PAY",
+      x: 535,
+      y: header.y,
+      height: header.height
+    });
+
+    const model = parse(pages, "split-financial-header.synthetic.pdf");
+    const finance = model.records.find((record) => record.category === "financial");
+    expect(finance?.financialDetails).toContainEqual({
+      label: "EARLY HOLIDAY PAY",
+      amount: "EUR 300.00"
+    });
+  });
+
+  it("reconstructs a wrapped early-holiday-pay header continuation", () => {
+    const pages = structuredClone(financialFixture.pages);
+    const header = pages[1]?.items.find((item) => item.str === "EARLY HOLIDAY PAY");
+    if (!header) throw new Error("Synthetic financial header is missing");
+    header.str = "EARLY HOLIDAY";
+    pages[1]?.items.push({
+      str: "PAY",
+      x: header.x,
+      y: header.y - 10,
+      height: header.height
+    });
+
+    const model = parse(pages, "wrapped-financial-header.synthetic.pdf");
+    const finance = model.records.find((record) => record.category === "financial");
+    expect(finance?.financialDetails).toContainEqual({
+      label: "EARLY HOLIDAY PAY",
+      amount: "EUR 300.00"
+    });
+  });
 });

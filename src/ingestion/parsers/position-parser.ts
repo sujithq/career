@@ -25,7 +25,7 @@ interface TableColumn {
 }
 
 interface FinancialColumn extends TableColumn {
-  label: (typeof FINANCIAL_HEADERS)[number];
+  label: string;
 }
 
 interface CareerTable {
@@ -35,6 +35,7 @@ interface CareerTable {
   precision: DatePrecision;
   columns: TableColumn[];
   financialColumns: FinancialColumn[];
+  consumeEarlyHolidayPayContinuation: boolean;
   fields: Map<string, string[]>;
 }
 
@@ -88,17 +89,30 @@ function columnPosition(items: PdfTextItem[], label: string): number | undefined
   const exact = items.find((item) => clean(item.str).toUpperCase() === label);
   if (exact) return exact.x;
 
-  const words = label.split(" ");
-  for (let index = 0; index <= items.length - words.length; index++) {
-    const value = clean(
-      items
-        .slice(index, index + words.length)
-        .map((item) => item.str)
-        .join(" ")
-    );
-    if (value.toUpperCase() === label) return items[index]?.x;
+  for (let start = 0; start < items.length; start++) {
+    let value = "";
+    for (let end = start; end < items.length; end++) {
+      value = clean(`${value} ${items[end]?.str ?? ""}`);
+      const normalized = value.toUpperCase();
+      if (normalized === label) return items[start]?.x;
+      if (!label.startsWith(normalized)) break;
+    }
   }
   return undefined;
+}
+
+function isFinancialHeaderFragment(value: string): boolean {
+  const normalized = clean(value).toUpperCase();
+  return (
+    (normalized.includes("EARLY") && normalized.includes("DAY")) ||
+    FINANCIAL_HEADERS.some(
+      (header) =>
+        header === normalized ||
+        header.startsWith(`${normalized} `) ||
+        header.endsWith(` ${normalized}`) ||
+        header.includes(` ${normalized} `)
+    )
+  );
 }
 
 function uniqueColumns(columns: TableColumn[]): TableColumn[] {
@@ -298,7 +312,7 @@ function parsePages(
         const work = line.items.find((item) =>
           /^WORK(?: TIME)?$/i.test(item.str.trim())
         );
-        const financialColumns: FinancialColumn[] = FINANCIAL_HEADERS.flatMap(
+        const knownFinancialColumns: FinancialColumn[] = FINANCIAL_HEADERS.flatMap(
           (label) => {
             const x = columnPosition(line.items, label);
             if (x === undefined) return [];
@@ -311,6 +325,50 @@ function parsePages(
             ];
           }
         );
+        const additionalFinancialColumns: FinancialColumn[] =
+          format === "salary-premium"
+            ? line.items.flatMap((item, index) => {
+                const label = clean(item.str);
+                if (
+                  !label ||
+                  ALLOWED_HEADER.test(label) ||
+                  isFinancialHeaderFragment(label)
+                ) {
+                  return [];
+                }
+                return [
+                  {
+                    key: `financial-extra-${index}`,
+                    label,
+                    x: item.x
+                  }
+                ];
+              })
+            : [];
+        const financialColumns = [
+          ...knownFinancialColumns,
+          ...additionalFinancialColumns
+        ];
+        const wrappedEarlyHolidayHeader = line.items.find((item) => {
+          const text = clean(item.str).toUpperCase();
+          return (
+            text.includes("EARLY") && text.includes("DAY") && !text.includes("PAY")
+          );
+        });
+        const hasEarlyHolidayPayColumn = financialColumns.some(
+          (column) => column.label === "EARLY HOLIDAY PAY"
+        );
+        const consumeEarlyHolidayPayContinuation =
+          format === "salary-premium" &&
+          wrappedEarlyHolidayHeader !== undefined &&
+          !hasEarlyHolidayPayColumn;
+        if (consumeEarlyHolidayPayContinuation) {
+          financialColumns.push({
+            key: "financial-early-holiday-pay",
+            label: "EARLY HOLIDAY PAY",
+            x: wrappedEarlyHolidayHeader.x
+          });
+        }
         if (financialColumns.length > 0 && format !== "salary-premium") {
           throw new Error(
             `PDF page ${line.page}: financial columns require the salary/premium parser`
@@ -327,7 +385,10 @@ function parsePages(
             `PDF page ${line.page}: unsupported career table labels were found; no partial timeline was imported`
           );
         }
-        if (line.items.some((item) => !ALLOWED_HEADER.test(item.str.trim()))) {
+        if (
+          format !== "salary-premium" &&
+          line.items.some((item) => !ALLOWED_HEADER.test(item.str.trim()))
+        ) {
           throw new Error(
             `PDF page ${line.page}: unsupported table columns were found; no partial timeline was imported`
           );
@@ -351,12 +412,24 @@ function parsePages(
           precision: counted ? "counted" : "interval",
           columns,
           financialColumns,
+          consumeEarlyHolidayPayContinuation,
           fields: new Map(columns.map((column) => [column.key, []]))
         };
         continue;
       }
 
       if (table) {
+        if (
+          table.consumeEarlyHolidayPayContinuation &&
+          line.items.length === 1 &&
+          /^PAY$/i.test(line.items[0]?.str.trim() ?? "")
+        ) {
+          table.consumeEarlyHolidayPayContinuation = false;
+          continue;
+        }
+        if (line.items.some((item) => DATE_PATTERN.test(item.str.trim()))) {
+          table.consumeEarlyHolidayPayContinuation = false;
+        }
         for (const item of line.items) {
           let column = table.columns[0];
           if (!column) continue;
