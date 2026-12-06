@@ -35,7 +35,6 @@
     "eslint": "^10.16.0",
     "globals": "^17.14.0",
     "lighthouse": "^13.6.0",
-    "minimatch": "^11.0.9",
     "pdfjs-dist": "6.5.438",
     "prettier": "^4.0.0-alpha.13",
     "sharp": "^0.35.6",

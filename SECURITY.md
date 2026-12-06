@@ -47,10 +47,9 @@ with a root [security.txt](https://career.quintelier.dev/security.txt) copy.
 - GitHub dependency review blocks high/critical vulnerable pull-request
   changes, Dependabot security updates are enabled, and `npm run
 audit:dependencies` remains available for an operator-run full-tree audit.
-  The configured Microsoft registry currently returns a low-severity build-tool
-  advisory for its latest `minimatch`; the advisory is not in the runtime
-  artifact, and an automatic "fix" would downgrade to a high-severity range.
-  Treat future patched registry releases as update candidates.
+  The unused direct `minimatch` dependency was removed and the transitive lock
+  was refreshed to 11.0.10 through the public-registry GitHub-hosted exception;
+  the private local proxy remains unchanged.
 - GitHub Actions are pinned to full commit SHAs and use least-privilege
   permissions plus OIDC for Pages deployment.
 - The Content Security Policy limits scripts, styles, images, and connections
