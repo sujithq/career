@@ -29,6 +29,7 @@ intentionally.
 ## GitHub Pages
 
 The static demo is published at
+<https://career.quintelier.dev/>. Its GitHub Pages origin is
 <https://sujithq.github.io/career/>.
 
 GitHub Actions deploys the repository's static root whenever `main` is updated.
