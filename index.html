@@ -11,9 +11,10 @@
     <meta name="apple-mobile-web-app-title" content="Career Atlas" />
     <meta name="theme-color" content="#7256bb" />
     <meta name="color-scheme" content="light" />
+    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <link rel="canonical" href="https://career.quintelier.dev/" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -134,7 +135,7 @@
     >
 
     <header class="app-header">
-      <a class="brand" href="#main-content" aria-label="Career Atlas home">
+      <a class="brand" href="#main-content">
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         career<span class="brand-light">atlas</span><span class="brand-period">.</span>
       </a>
@@ -232,7 +233,7 @@
               id="pdf-upload"
               type="file"
               accept=".pdf,application/pdf"
-              aria-label="Import a mycareer.be career-history PDF"
+              aria-label="Import career PDF"
           /></label>
           <button id="load-demo" class="small-button" type="button">
             Reset to fictional demo

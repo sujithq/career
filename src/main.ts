@@ -13,19 +13,32 @@ import { CareerApp } from "./ui/career-app";
 import { TimelineRenderer } from "./ui/renderer";
 import { CareerSession } from "./ui/session";
 
-const app = new CareerApp({
-  ingestion: new CareerIngestionService(
-    new BrowserPdfReader(),
-    new HeaderPdfFormatDetector(),
-    [new StandardPdfParser(), new SalaryPremiumPdfParser()]
-  ),
-  renderer: new TimelineRenderer(),
-  session: new CareerSession(),
-  exporters: {
-    csv: new CsvCareerExporter(),
-    json: new JsonCareerExporter()
-  },
-  downloads: new BrowserDownloadService()
-});
+if (window.self !== window.top) {
+  document.documentElement.replaceChildren();
+} else {
+  const app = new CareerApp({
+    ingestion: new CareerIngestionService(
+      new BrowserPdfReader(),
+      new HeaderPdfFormatDetector(),
+      [new StandardPdfParser(), new SalaryPremiumPdfParser()]
+    ),
+    renderer: new TimelineRenderer(),
+    session: new CareerSession(),
+    exporters: {
+      csv: new CsvCareerExporter(),
+      json: new JsonCareerExporter()
+    },
+    downloads: new BrowserDownloadService()
+  });
 
-app.start();
+  app.start();
+
+  if (import.meta.env.PROD && "serviceWorker" in navigator) {
+    void navigator.serviceWorker
+      .register(new URL("sw.js", document.baseURI))
+      .then(() => navigator.serviceWorker.ready)
+      .catch(() => {
+        document.documentElement.dataset.offlineReady = "false";
+      });
+  }
+}

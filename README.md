@@ -19,6 +19,9 @@ career data.
 
 Choose **Import career PDF** to select a PDF. The browser reads and validates it
 with a locally bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader.
+Files are limited to 25 MB and 100 pages; oversized inputs are rejected before
+the full file is read and page-heavy documents are rejected before row
+extraction.
 Supported English mycareer.be exports are detected by document headers:
 
 - the standard layout without monetary columns; and
@@ -124,6 +127,14 @@ PDF.js reads text only; JavaScript evaluation and external services are not used
 The build copies the package's local CMap, font, WASM, and license assets into
 the output instead of using a CDN.
 
+The production build registers a versioned, static-only service worker. It
+pre-caches the application shell and same-origin PDF reader chunks so a
+previously loaded installation can reload and import a PDF offline. It ignores
+non-GET requests and never receives or caches the selected PDF, imported model,
+financial values, or exports. Set `CAREER_ATLAS_DISABLE_SW=1` during a build to
+generate an unregistering kill-switch worker that removes static Career Atlas
+caches.
+
 ## Develop and validate
 
 Use Node.js 24 and npm with the repository's Microsoft package proxy:
@@ -139,11 +150,19 @@ npm run test:e2e
 npm run build
 npm run privacy:check
 npm run assets:check
+npm run artifact:check
+npm run lighthouse:check
 ```
 
 `npm run check` runs the full local quality, browser, build, and privacy gates.
 [Playwright](https://playwright.dev/) generates synthetic PDFs from the
 version-controlled fixtures; real PDFs are never used in tests.
+The browser matrix covers desktop/mobile Chromium, Firefox, and WebKit.
+Lighthouse and axe gates cover demo, import, dialog, and financial states; the
+build also validates bundle/no-sourcemap budgets. Dependency review and
+Dependabot run in GitHub, while `npm run audit:dependencies` is available for a
+direct full-tree audit when the configured registry's audit endpoint is not
+rate-limited.
 
 ## Web assets
 
@@ -174,3 +193,5 @@ Pushes and pull requests run `Career Atlas CI`. Pushes to `main` and manual
 workflow runs execute the same checks, upload only tested `dist/`, and deploy
 that exact artifact with the GitHub Pages OIDC deployment token. Workflow
 actions are pinned to full commit SHAs and granted least-privilege permissions.
+See [HOSTING.md](HOSTING.md) for response-header and cache controls that GitHub
+Pages cannot expose, plus the post-deployment verification performed for them.

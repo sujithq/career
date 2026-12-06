@@ -3,15 +3,15 @@
   --page: #f7f8fa;
   --paper: #fff;
   --ink: #262c36;
-  --muted: #717885;
+  --muted: #5a6270;
   --line: #e5e8ee;
   --accent: #7256bb;
   --accent-soft: #f2edf9;
   --employment: #7657ba;
-  --student: #3e7da7;
-  --leave: #aa772a;
-  --financial: #338579;
-  --summary: #969cab;
+  --student: #235f82;
+  --leave: #795008;
+  --financial: #1f6b60;
+  --summary: #59616f;
   --year-width: 340px;
   font-family:
     "Segoe UI",
@@ -1295,7 +1295,7 @@ h1 span {
   color: #b1b7c3;
   margin-bottom: 8px;
 }
-.summary-placeholder h4 {
+.summary-placeholder h3 {
   font-size: 11px;
   font-weight: 600;
   margin: 0 0 8px;
@@ -2356,5 +2356,156 @@ h1 span {
   }
   .notes-content ol {
     font-size: 9pt;
+  }
+}
+
+/* WCAG AA foregrounds retain the original palette while increasing small-text contrast. */
+.private-badge,
+#import-status,
+#visible-meta,
+.eyebrow,
+.hero-description,
+.source-stamp,
+.source-subtext,
+.import-panel p,
+.import-status,
+.stat-card p,
+.stats-explainer,
+.text-button,
+.small-button,
+.jump-control,
+.zoom-control output,
+.overview-heading,
+.overview-year-label,
+.year-detail-count,
+.month-ruler,
+.source-page,
+.year-summary-caption,
+.card-dates,
+.card-description,
+.timeline-bottom,
+.employer-directory-count,
+.subtle-label,
+.legal-name,
+.field-label,
+.inspector-eyebrow,
+.inspector-facts dt,
+.duration-caveat,
+.source-row-ids,
+.inspector-related h3,
+.related-record small,
+.inspector-year-description,
+.interpretation-note,
+.notes-summary-end,
+.source-filename,
+.app-footer,
+.footer-brand,
+.dialog-footer > span {
+  color: #4f5866;
+}
+
+.source-mode {
+  color: #6b470b;
+}
+.source-mode.imported {
+  color: #1f6655;
+}
+.filter-chip {
+  color: #4f5866;
+}
+.filter-chip:has(input:checked) {
+  color: #3e4654;
+}
+.overview-year-label.hide-small {
+  color: #525b68;
+}
+.employer-avatar {
+  color: #3f4652 !important;
+}
+.period-pill,
+.card-category {
+  color: var(--category-color);
+}
+.annual-flags,
+.summary-only-flags,
+.inspector-annual-flags,
+.overlap-note {
+  color: #6c4912;
+}
+.counted-note {
+  color: #62523a;
+}
+.duplicate-note,
+.financial-labels,
+.latest-note {
+  color: #315e51;
+}
+.summary-placeholder,
+.summary-placeholder h3,
+.filtered-placeholder {
+  color: #515b69;
+}
+.source-callout {
+  color: #5c526b;
+}
+.source-callout strong {
+  color: #4f3c64;
+}
+.source-callout.warning,
+.source-callout.warning strong {
+  color: #70480d;
+}
+.financial-details-heading small,
+.financial-details dt,
+.financial-details .redacted-value {
+  color: #6d542d;
+}
+.financial-details dd {
+  color: #594326;
+}
+.heading-count {
+  color: #59466f;
+}
+.reading-notes > summary,
+.notes-content ol,
+.source-dialog > p,
+.guide-legend,
+.source-dialog ol {
+  color: #5a5263;
+}
+.inspector-facts dd,
+.related-record {
+  color: #5b5265;
+}
+
+@media (max-width: 650px) {
+  .overview {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .overview-years {
+    min-width: calc(var(--overview-year-count, 1) * 28px);
+    grid-template-columns: repeat(var(--overview-year-count, 1), 28px);
+  }
+  .overview-year {
+    width: 28px;
+    min-width: 28px;
+  }
+  .icon-button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+  .small-button,
+  .text-button,
+  .filter-chip,
+  .jump-control select {
+    min-height: 40px;
+  }
+  .filter-chip {
+    padding-inline: 11px;
+  }
+  .pdf-picker {
+    min-height: 44px;
   }
 }

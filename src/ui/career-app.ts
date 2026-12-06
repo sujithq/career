@@ -43,6 +43,9 @@ function safeImportError(error: unknown): string {
   if (error instanceof Error) {
     const safePatterns = [
       /^The selected file/,
+      /^The selected PDF is too large/,
+      /^The selected PDF has too many pages/,
+      /^The selected PDF has no readable pages/,
       /^No readable English/,
       /^PDF page /,
       /^Some dated fields/,
@@ -201,9 +204,10 @@ export class CareerApp {
     });
 
     this.viewport.addEventListener("scroll", () => this.scheduleViewUpdate());
-    new ResizeObserver(() => this.renderer.updateView(this.state)).observe(
-      this.viewport
-    );
+    new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (width) this.renderer.handleResize(width, this.state);
+    }).observe(this.viewport);
     this.viewport.addEventListener("keydown", (event) => this.handleTimelineKey(event));
     this.viewport.addEventListener("pointerdown", (event) => this.startDrag(event));
     this.viewport.addEventListener("pointermove", (event) => this.moveDrag(event));
@@ -405,6 +409,8 @@ export class CareerApp {
     const file = this.upload.files?.[0];
     if (!file) return;
     this.upload.disabled = true;
+    this.state.financialValuesVisible = false;
+    this.renderer.renderInspector(this.state);
     byId<HTMLButtonElement>("load-demo").disabled = true;
     byId("import-error").hidden = true;
     byId("import-progress").hidden = false;

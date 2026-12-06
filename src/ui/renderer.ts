@@ -24,6 +24,8 @@ export class TimelineRenderer {
   private groupedRecords: GroupedCareerRecord[] = [];
   private records = new Set<GroupedCareerRecord>();
   private summaryYears = new Set<number>();
+  private viewportWidth = 0;
+  private viewFrame = false;
 
   private readonly viewport = byId<HTMLDivElement>("timeline-viewport");
   private readonly track = byId<HTMLDivElement>("timeline-track");
@@ -76,8 +78,6 @@ export class TimelineRenderer {
     this.renderSourceHeader();
     this.renderFilters(state);
     this.renderDirectory();
-    this.viewport.scrollLeft = 0;
-    this.viewport.scrollTop = 0;
     this.render(state);
   }
 
@@ -113,8 +113,6 @@ export class TimelineRenderer {
   }
 
   renderTimeline(state: TimelineState): void {
-    const previousLeft = this.viewport.scrollLeft;
-    const previousTop = this.viewport.scrollTop;
     this.records = new Set(
       this.groupedRecords.filter(
         (record) =>
@@ -136,8 +134,7 @@ export class TimelineRenderer {
     this.track.innerHTML = this.years
       .map((year) => this.renderYearColumn(year, state))
       .join("");
-    this.viewport.scrollLeft = previousLeft;
-    this.viewport.scrollTop = previousTop;
+    this.scrollToYear(state.year, state, "auto");
 
     const sourceRows = this.visibleGroups.reduce(
       (sum, record) => sum + record.occurrences,
@@ -151,7 +148,7 @@ export class TimelineRenderer {
     byId("no-results").hidden = sourceRows > 0 || this.summaryYears.size > 0;
     byId("clear-search").hidden = state.query.length === 0;
     this.renderOverview(state);
-    this.updateView(state);
+    this.scheduleViewUpdate(state);
     this.updateDirectorySelection(state);
   }
 
@@ -228,10 +225,14 @@ export class TimelineRenderer {
   ): void {
     const index = this.years.indexOf(year);
     if (index < 0) throw new Error(`Year outside the timeline: ${year}`);
+    if (this.viewportWidth === 0) {
+      window.requestAnimationFrame(() => this.scrollToYear(year, state, behavior));
+      return;
+    }
     const width = ZOOM_WIDTHS[state.zoom] ?? ZOOM_WIDTHS[1];
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.viewport.scrollTo({
-      left: index * width - (this.viewport.clientWidth - width) / 2,
+      left: index * width - (this.viewportWidth - width) / 2,
       top: 0,
       behavior: reduceMotion ? "auto" : behavior
     });
@@ -246,30 +247,36 @@ export class TimelineRenderer {
   }
 
   updateView(state: TimelineState): void {
-    const total = this.track.scrollWidth;
-    if (!total || !this.viewport.clientWidth) return;
     const width = ZOOM_WIDTHS[state.zoom] ?? ZOOM_WIDTHS[1];
+    const total = this.years.length * width;
+    if (!total || !this.viewportWidth) return;
+    const scrollLeft = this.viewport.scrollLeft;
     const first = Math.max(
       0,
-      Math.min(this.years.length - 1, Math.floor(this.viewport.scrollLeft / width))
+      Math.min(this.years.length - 1, Math.floor(scrollLeft / width))
     );
     const last = Math.max(
       first,
       Math.min(
         this.years.length - 1,
-        Math.floor((this.viewport.scrollLeft + this.viewport.clientWidth - 1) / width)
+        Math.floor((scrollLeft + this.viewportWidth - 1) / width)
       )
     );
     byId("visible-range").textContent = `${this.years[first]} - ${this.years[last]}`;
     const overviewWindow = byId<HTMLElement>("overview-window");
-    overviewWindow.style.left = `${(this.viewport.scrollLeft / total) * 100}%`;
+    overviewWindow.style.left = `${(scrollLeft / total) * 100}%`;
     overviewWindow.style.width = `${Math.min(
       100,
-      (this.viewport.clientWidth / total) * 100
+      (this.viewportWidth / total) * 100
     )}%`;
-    byId<HTMLButtonElement>("scroll-back").disabled = this.viewport.scrollLeft <= 1;
+    byId<HTMLButtonElement>("scroll-back").disabled = scrollLeft <= 1;
     byId<HTMLButtonElement>("scroll-forward").disabled =
-      this.viewport.scrollLeft + this.viewport.clientWidth >= total - 1;
+      scrollLeft + this.viewportWidth >= total - 1;
+  }
+
+  handleResize(width: number, state: TimelineState): void {
+    this.viewportWidth = width;
+    this.scheduleViewUpdate(state);
   }
 
   zoomBy(direction: -1 | 1, state: TimelineState): void {
@@ -277,12 +284,20 @@ export class TimelineRenderer {
     if (next === state.zoom) return;
     const previousWidth = ZOOM_WIDTHS[state.zoom] ?? ZOOM_WIDTHS[1];
     const nextWidth = ZOOM_WIDTHS[next] ?? ZOOM_WIDTHS[1];
-    const center =
-      (this.viewport.scrollLeft + this.viewport.clientWidth / 2) / previousWidth;
+    const center = (this.viewport.scrollLeft + this.viewportWidth / 2) / previousWidth;
     state.zoom = next;
     this.updateZoomControls(state);
-    this.viewport.scrollLeft = center * nextWidth - this.viewport.clientWidth / 2;
+    this.viewport.scrollLeft = center * nextWidth - this.viewportWidth / 2;
     this.updateView(state);
+  }
+
+  private scheduleViewUpdate(state: TimelineState): void {
+    if (this.viewFrame) return;
+    this.viewFrame = true;
+    window.requestAnimationFrame(() => {
+      this.viewFrame = false;
+      this.updateView(state);
+    });
   }
 
   private renderSourceHeader(): void {
@@ -424,9 +439,7 @@ export class TimelineRenderer {
     if (!this.summaryYears.has(info.year) || !info.summary) return "";
     const flags =
       state.enabled.has("leave") && !info.summaryOnly ? info.summary.flags : [];
-    return `<button class="year-summary" data-year="${
-      info.year
-    }" type="button" aria-label="Inspect ${info.year} annual status">
+    return `<button class="year-summary" data-year="${info.year}" type="button">
       <span class="year-summary-top"><span class="year-status">${icon(
         "document"
       )} ${escapeHtml(
@@ -580,12 +593,12 @@ export class TimelineRenderer {
     if (showMissing) {
       body = `<div class="summary-placeholder">${icon(
         "document"
-      )}<h4>Not in the extract</h4><p>No row for ${year} appears in this extract. This does not establish unemployment or a career break.</p></div>`;
+      )}<h3>Not in the extract</h3><p>No row for ${year} appears in this extract. This does not establish unemployment or a career break.</p></div>`;
     } else if (info.summaryOnly && showSummary && info.summary) {
       const flags = state.enabled.has("leave") ? info.summary.flags : [];
       body = `<div class="summary-placeholder">${icon(
         "document"
-      )}<h4>Status recorded. Details not supplied.</h4><p>The extract reports ${escapeHtml(
+      )}<h3>Status recorded. Details not supplied.</h3><p>The extract reports ${escapeHtml(
         info.summary.status
       )} status but does not name an employer or give activity dates for ${year}.</p>${
         flags.length
@@ -725,7 +738,7 @@ export class TimelineRenderer {
     const overlap = overlapNotes.length > 0;
     const financialDetails = record.financialDetails.length
       ? `<section class="financial-details" aria-label="Sensitive financial fields">
-          <div class="financial-details-heading"><span><strong>Sensitive financial fields</strong><small>Local browser memory only</small></span><button class="small-button" type="button" data-toggle-financial>${
+          <div class="financial-details-heading"><span><strong>Sensitive financial fields</strong><small>Local browser memory only</small></span><button class="small-button" type="button" aria-pressed="${state.financialValuesVisible}" data-toggle-financial>${
             state.financialValuesVisible ? "Hide values" : "Reveal values"
           }</button></div>
           <dl>${record.financialDetails

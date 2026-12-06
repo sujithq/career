@@ -14,6 +14,12 @@ test("production metadata references the complete local web asset suite", async 
   page,
   request
 }) => {
+  const securityConsole: string[] = [];
+  page.on("console", (message) => {
+    if (/content security policy|securityerror/i.test(message.text())) {
+      securityConsole.push(message.text());
+    }
+  });
   await page.goto("/");
 
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -40,11 +46,14 @@ test("production metadata references the complete local web asset suite", async 
     "content",
     "https://career.quintelier.dev/social-preview.png"
   );
+  expect(securityConsole).toEqual([]);
 
   const mimeChecks = [
     ["/favicon.ico", /^image\/(?:x-icon|vnd\.microsoft\.icon)$/],
     ["/favicon.svg", /^image\/svg\+xml$/],
-    ["/site.webmanifest", /^application\/manifest\+json$/]
+    ["/site.webmanifest", /^application\/manifest\+json$/],
+    ["/robots.txt", /^text\/plain$/],
+    ["/sitemap.xml", /^application\/xml|^text\/xml$/]
   ] as const;
   for (const [assetPath, mimeType] of mimeChecks) {
     const response = await request.get(assetPath);

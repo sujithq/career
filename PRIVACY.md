@@ -8,6 +8,8 @@ telemetry, database, cookie use, or application network endpoint.
 1. Selecting a PDF gives the browser page a reference to the local file.
 2. PDF.js reads the file's array buffer and extracts text locally. JavaScript
    evaluation, annotation scripting, and remote PDF resources are not used.
+   Files are limited to 25 MB and 100 pages; these limits are checked before
+   row extraction or model replacement.
 3. The parser creates an in-memory model for the current page session. It
    retains the source filename and wording needed to explain the displayed
    source.
@@ -16,10 +18,16 @@ telemetry, database, cookie use, or application network endpoint.
    after extraction.
 5. The fictional demo contains no imported data and is restored after reset.
 
-The running application does not call browser persistence APIs, analytics,
-`fetch`, `XMLHttpRequest`, beacons, WebSockets, or an upload endpoint. Static
-HTML, JavaScript, styles, and local PDF.js support assets are fetched from the
-site like any static page. The selected PDF is not part of those requests.
+The application model does not call user-data persistence APIs, analytics,
+XMLHttpRequest, beacons, WebSockets, or an upload endpoint. A production
+service worker uses Cache Storage for same-origin static files only:
+versioned HTML, JavaScript, CSS, icons, the manifest, and bundled PDF.js
+support files. Its runtime cache rule accepts only `GET /pdfjs/...`; the worker
+ignores all non-GET requests, never receives a selected PDF, and never caches
+model, form, download, or request-body data. A build-time
+`CAREER_ATLAS_DISABLE_SW=1` kill switch generates an unregistering worker that
+removes these static caches. Reset clears the imported model but does not need
+to clear the static application cache.
 
 ## Financial values
 
@@ -47,3 +55,5 @@ are version-controlled as redacted extraction data, not real PDFs. Browser
 tests generate PDF bytes in memory and verify that imports do not create
 external requests, browser storage, or a server-side upload. A build-time
 privacy check rejects tracked PDFs and fixture values in `dist`.
+Cross-browser tests also install the static service worker, reload offline,
+and import a synthetic PDF without persisting personal data.

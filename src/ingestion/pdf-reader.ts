@@ -1,4 +1,6 @@
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { assertPdfPageCount, assertPdfSize } from "./pdf-limits";
+import { PDFJS_SECURITY_OPTIONS } from "./pdf-security";
 import type { ExtractedPdfDocument, PdfProgressHandler, PdfReader } from "./types";
 
 export class BrowserPdfReader implements PdfReader {
@@ -6,34 +8,36 @@ export class BrowserPdfReader implements PdfReader {
     file: File,
     onProgress: PdfProgressHandler = () => undefined
   ): Promise<ExtractedPdfDocument> {
-    if (file.size === 0) throw new Error("The selected file is empty");
+    assertPdfSize(file.size);
     onProgress({
       message: "Reading the selected PDF",
       current: 0,
       total: 0
     });
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!new TextDecoder().decode(bytes.subarray(0, 1024)).includes("%PDF-")) {
+    const header = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+    if (!new TextDecoder().decode(header).includes("%PDF-")) {
       throw new Error("The selected file does not contain a PDF header");
     }
+    const bytes = new Uint8Array(await file.arrayBuffer());
 
     const pdfjs = await import("pdfjs-dist");
     pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-    const task = pdfjs.getDocument({
+    const options: Parameters<typeof pdfjs.getDocument>[0] & {
+      isEvalSupported: false;
+    } = {
       data: bytes,
-      disableFontFace: true,
-      useSystemFonts: true,
-      useWorkerFetch: false,
-      stopAtErrors: true,
+      ...PDFJS_SECURITY_OPTIONS,
       cMapUrl: new URL("pdfjs/cmaps/", document.baseURI).href,
       cMapPacked: true,
       standardFontDataUrl: new URL("pdfjs/standard_fonts/", document.baseURI).href,
       wasmUrl: new URL("pdfjs/wasm/", document.baseURI).href
-    });
+    };
+    const task = pdfjs.getDocument(options);
 
     try {
       const pdf = await task.promise;
+      assertPdfPageCount(pdf.numPages);
       const pages = [];
       for (let number = 1; number <= pdf.numPages; number++) {
         onProgress({

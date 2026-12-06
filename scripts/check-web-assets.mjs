@@ -20,6 +20,8 @@ const deployable = [
   "favicon.ico",
   "favicon.svg",
   "site.webmanifest",
+  "robots.txt",
+  "sitemap.xml",
   ...expectedPngs.keys()
 ];
 
