@@ -22,6 +22,8 @@ const deployable = [
   "site.webmanifest",
   "robots.txt",
   "sitemap.xml",
+  ".well-known/security.txt",
+  "security.txt",
   ...expectedPngs.keys()
 ];
 
@@ -30,6 +32,20 @@ const exists = async (filename) => {
 };
 
 for (const filename of deployable) await exists(filename);
+
+for (const securityFile of [".well-known/security.txt", "security.txt"]) {
+  const securityText = await readFile(path.join(dist, securityFile), "utf8");
+  if (
+    !securityText.includes(
+      "Contact: https://github.com/sujithq/career/security/advisories/new"
+    ) ||
+    !securityText.includes(
+      "Canonical: https://career.quintelier.dev/.well-known/security.txt"
+    )
+  ) {
+    throw new Error(`Invalid security.txt metadata: ${securityFile}`);
+  }
+}
 
 const html = await readFile(htmlPath, "utf8");
 const expectedHtmlPatterns = [

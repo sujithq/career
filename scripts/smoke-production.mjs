@@ -18,6 +18,8 @@ const assetPaths = [
   "site.webmanifest",
   "robots.txt",
   "sitemap.xml",
+  ".well-known/security.txt",
+  "security.txt",
   "sw.js"
 ];
 
@@ -60,6 +62,20 @@ if (
   manifest.icons?.length !== 3
 ) {
   throw new Error("The deployed manifest is invalid");
+}
+
+const securityText = await (
+  await fetch(new URL(".well-known/security.txt", origin))
+).text();
+if (
+  !securityText.includes(
+    "Contact: https://github.com/sujithq/career/security/advisories/new"
+  ) ||
+  !securityText.includes(
+    "Canonical: https://career.quintelier.dev/.well-known/security.txt"
+  )
+) {
+  throw new Error("The deployed security.txt is invalid");
 }
 
 const headerState = Object.fromEntries(

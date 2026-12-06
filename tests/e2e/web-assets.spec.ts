@@ -53,7 +53,9 @@ test("production metadata references the complete local web asset suite", async 
     ["/favicon.svg", /^image\/svg\+xml$/],
     ["/site.webmanifest", /^application\/manifest\+json$/],
     ["/robots.txt", /^text\/plain$/],
-    ["/sitemap.xml", /^application\/xml|^text\/xml$/]
+    ["/sitemap.xml", /^application\/xml|^text\/xml$/],
+    ["/.well-known/security.txt", /^text\/plain$/],
+    ["/security.txt", /^text\/plain$/]
   ] as const;
   for (const [assetPath, mimeType] of mimeChecks) {
     const response = await request.get(assetPath);
@@ -81,6 +83,14 @@ test("production metadata references the complete local web asset suite", async 
     );
     expect(dimensions).toEqual({ width, height });
   }
+
+  const security = await (await request.get("/.well-known/security.txt")).text();
+  expect(security).toContain(
+    "Contact: https://github.com/sujithq/career/security/advisories/new"
+  );
+  expect(security).toContain(
+    "Canonical: https://career.quintelier.dev/.well-known/security.txt"
+  );
 });
 
 test("manifest resolves every declared icon locally", async ({ request }) => {

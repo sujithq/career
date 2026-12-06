@@ -1,0 +1,5 @@
+Contact: https://github.com/sujithq/career/security/advisories/new
+Expires: 2027-06-06T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://career.quintelier.dev/.well-known/security.txt
+Policy: https://github.com/sujithq/career/blob/main/SECURITY.md

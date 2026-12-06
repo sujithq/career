@@ -7,6 +7,9 @@ sensitive vulnerabilities through a
 [private GitHub security advisory](https://github.com/sujithq/career/security/advisories/new).
 Include reproduction steps, affected versions, and non-personal synthetic
 evidence.
+The production machine-readable contact is
+[/.well-known/security.txt](https://career.quintelier.dev/.well-known/security.txt)
+with a root [security.txt](https://career.quintelier.dev/security.txt) copy.
 
 ## Threat model
 
