@@ -4,6 +4,7 @@
   const core = typeof module === "object" && module.exports ? require("./career-data.js") : root.CareerData;
   const datePattern = /^\d{2}\/\d{2}\/\d{4}$/;
   const clean = text => text.replace(/\s+/g, " ").trim();
+  const financialHeaders = ["SALARY", "PREMIUM", "EARLY HOLIDAY PAY"];
 
   function linesFor(page) {
     const lines = [];
@@ -33,6 +34,7 @@
     let table = null;
     let annualFlags = null;
     let dateTokens = 0;
+    let detectedFormat = "standard";
 
     function finishFlags() {
       if (!annualFlags) return;
@@ -44,8 +46,13 @@
 
     function finishTable() {
       if (!table) return;
-      const fields = table.fields.map(parts => clean(parts.join(" ")));
-      const [fromText, toText, period, body, workTime] = fields;
+      const fields = Object.fromEntries(table.fields);
+      for (const [key, parts] of Object.entries(fields)) fields[key] = clean(parts.join(" "));
+      const fromText = fields.from;
+      const toText = fields.to;
+      const period = fields.period || "";
+      const body = fields.body;
+      const workTime = fields.workTime || "";
       const fail = message => { throw new Error(`PDF page ${table.page}, year ${table.year}: ${message}`); };
       if (!datePattern.test(fromText) || !datePattern.test(toText) || !body) {
         fail("a career row has missing or unrecognised date/description fields; no partial timeline was imported");
@@ -63,6 +70,10 @@
       const count = /^(\d+)\s+days?$/i.exec(period);
       if (table.precision === "counted" && !count) fail("the reporting-window day count is missing or unrecognised");
       if (table.precision === "interval" && rowCategory !== "financial" && !period) fail("the interval's period label is missing");
+      const financialDetails = table.financialColumns.flatMap(column => {
+        const amount = fields[column.key];
+        return amount ? [{ label: column.label, amount }] : [];
+      });
       const prefix = rowCategory === "employment" ? "work" : rowCategory;
       const key = `${table.year}-${prefix}`;
       const ordinal = (counters.get(key) || 0) + 1;
@@ -75,8 +86,12 @@
         workTime: workTime || null,
         periodLabel: table.precision === "interval" && period ? period : null,
         page: table.page,
+        financialDetails,
         notes: rowCategory === "financial" ? ["The source supplies no financial amount or payment type."] : []
       });
+      records[records.length - 1].notes = financialDetails.length ?
+        ["Financial values are source wording and remain only in this browser session. Ordinary exports redact them."] :
+        rowCategory === "financial" ? ["The source supplies no financial amount or payment type."] : [];
       table = null;
     }
 
@@ -123,30 +138,51 @@
           if (currentYear === null || !category) throw new Error(`PDF page ${page.number}: an unsupported career table was found`);
           const number = line.items.find(item => /^NUMBER$/i.test(item.str.trim()));
           const work = line.items.find(item => /^WORK(?: TIME)?$/i.test(item.str.trim()));
+          const financialColumns = financialHeaders.flatMap(label => {
+            const exact = line.items.find(item => item.str.trim().toUpperCase() === label);
+            const startWord = line.items.find(item => item.str.trim().toUpperCase() === label.split(" ")[0]);
+            return exact || startWord ? [{
+              key: `financial-${label.toLowerCase().replace(/\s+/g, "-")}`,
+              label,
+              x: (exact || startWord).x
+            }] : [];
+          });
+          if (financialColumns.length) detectedFormat = "salary-premium";
           const counted = /^BETWEEN$/i.test(from.str.trim());
           if (to.str.trim().toUpperCase() !== (counted ? "AND" : "TO") ||
               body.str.trim().toUpperCase() !== (category === "leave" ? "DESCRIPTION" : "EMPLOYER")) {
             throw new Error(`PDF page ${page.number}: unsupported career table labels were found; no partial timeline was imported`);
           }
-          if (line.items.some(item => !/^(FROM|TO|BETWEEN|AND|NUMBER|EMPLOYER|DESCRIPTION|WORK(?: TIME)?|TIME|PERIOD)$/i.test(item.str.trim()))) {
+          if (line.items.some(item => !/^(FROM|TO|BETWEEN|AND|NUMBER|EMPLOYER|DESCRIPTION|WORK(?: TIME)?|TIME|PERIOD|SALARY|PREMIUM|EARLY(?: HOLIDAY PAY)?|HOLIDAY|PAY)$/i.test(item.str.trim()))) {
             throw new Error(`PDF page ${page.number}: unsupported table columns were found; no partial timeline was imported`);
           }
+          const columns = [
+            { key: "from", x: from.x },
+            { key: "to", x: to.x },
+            { key: "period", x: number ? number.x : (to.x + body.x) / 2 },
+            { key: "body", x: body.x },
+            ...(work ? [{ key: "workTime", x: work.x }] : []),
+            ...financialColumns
+          ].sort((a, b) => a.x - b.x);
+          const uniqueColumns = columns.filter((column, index) =>
+            index === columns.findIndex(candidate => candidate.key === column.key));
           table = {
             page: page.number, year: currentYear, category,
             precision: counted ? "counted" : "interval",
-            starts: [from.x, to.x, number ? number.x : (to.x + body.x) / 2, body.x, work ? work.x : Infinity],
-            fields: [[], [], [], [], []]
+            columns: uniqueColumns,
+            financialColumns,
+            fields: uniqueColumns.map(column => [column.key, []])
           };
           continue;
         }
         if (table) {
           for (const item of line.items) {
-            let column = 0;
-            for (let index = 1; index < table.starts.length; index++) {
-              if (item.x >= table.starts[index] - 5) column = index;
+            let column = table.columns[0];
+            for (let index = 1; index < table.columns.length; index++) {
+              if (item.x >= table.columns[index].x - 5) column = table.columns[index];
             }
-            if (column === 0 && !table.fields[0].length && datePattern.test(item.str.trim())) table.page = page.number;
-            table.fields[column].push(item.str);
+            if (column.key === "from" && !table.fields[0][1].length && datePattern.test(item.str.trim())) table.page = page.number;
+            table.fields.find(field => field[0] === column.key)[1].push(item.str);
           }
         } else if (annualFlags) {
           annualFlags.text.push(line.text);
@@ -165,6 +201,7 @@
       source: {
         title: `Career history of ${person}`, person, filename,
         publisher: "mycareer.be format", pages: pages.length, isDemo: false,
+        format: detectedFormat,
         notes: ["Imported from readable PDF text on this device. Names, employers, work-time wording, reported days, and page references are retained; no career continuity or financial amounts are inferred."]
       },
       years: Array.from(summaries.values()), records

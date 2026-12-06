@@ -5,7 +5,7 @@
   "description": "An offline timeline viewer for mycareer.be career-history PDFs",
   "scripts": {
     "build:pdf": "node build-pdf.mjs",
-    "test": "node --test career-data.test.js career-pdf.test.js"
+    "test": "node --test career-data.test.js career-pdf.test.js career-pdf-layouts.test.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

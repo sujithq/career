@@ -1,0 +1,48 @@
+{
+  "filename": "standard-layout.synthetic.pdf",
+  "pages": [
+    {
+      "number": 1,
+      "items": [
+        { "str": "CAREER HISTORY OF RILEY SAMPLE", "x": 180, "y": 780, "height": 12 },
+        { "str": "Page 1/2", "x": 530, "y": 800, "height": 8 },
+        { "str": "2018", "x": 40, "y": 740, "height": 14 },
+        { "str": "STATUS:", "x": 147, "y": 743.4, "height": 10 },
+        { "str": "Employee", "x": 192, "y": 743.4, "height": 10 },
+        { "str": "EMPLOYEE", "x": 28, "y": 700, "height": 8 },
+        { "str": "ACTIVITY", "x": 45, "y": 675, "height": 8 },
+        { "str": "BETWEEN", "x": 45, "y": 665, "height": 8 },
+        { "str": "AND", "x": 102, "y": 665, "height": 8 },
+        { "str": "NUMBER", "x": 159, "y": 665, "height": 8 },
+        { "str": "EMPLOYER", "x": 215, "y": 665, "height": 8 },
+        { "str": "WORK TIME", "x": 386, "y": 665, "height": 8 },
+        { "str": "01/01/2018", "x": 45, "y": 650, "height": 8 },
+        { "str": "31/03/2018", "x": 102, "y": 650, "height": 8 },
+        { "str": "55 days", "x": 159, "y": 650, "height": 8 },
+        { "str": "Synthetic", "x": 215, "y": 650, "height": 8 },
+        { "str": "Part-time", "x": 386, "y": 650, "height": 8 },
+        { "str": "Studio", "x": 215, "y": 640, "height": 8 },
+        { "str": "24/40h-week", "x": 386, "y": 640, "height": 8 },
+        { "str": "INACTIVITY OR OTHER", "x": 45, "y": 600, "height": 8 },
+        { "str": "FROM", "x": 45, "y": 585, "height": 8 },
+        { "str": "TO", "x": 102, "y": 585, "height": 8 },
+        { "str": "DESCRIPTION", "x": 215, "y": 585, "height": 8 },
+        { "str": "Full period", "x": 159, "y": 575, "height": 8 },
+        { "str": "01/09/2018", "x": 45, "y": 570, "height": 8 },
+        { "str": "14/09/2018", "x": 102, "y": 570, "height": 8 },
+        { "str": "Training leave", "x": 215, "y": 570, "height": 8 }
+      ]
+    },
+    {
+      "number": 2,
+      "items": [
+        { "str": "CAREER HISTORY OF RILEY SAMPLE", "x": 180, "y": 780, "height": 12 },
+        { "str": "Page 2/2", "x": 530, "y": 800, "height": 8 },
+        { "str": "2019", "x": 40, "y": 740, "height": 14 },
+        { "str": "STATUS:", "x": 147, "y": 743.4, "height": 10 },
+        { "str": "Job seeker", "x": 192, "y": 743.4, "height": 10 },
+        { "str": "INACTIVITY OR OTHER: Parental leave (illustrative)", "x": 147, "y": 700, "height": 10 }
+      ]
+    }
+  ]
+}

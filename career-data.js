@@ -3,6 +3,7 @@
 
   const DAY = 86400000;
   const ILLNESS = "Incapacity for work due to an illness shorter than 1 year";
+  const REDACTED_FINANCIAL_VALUE = "[REDACTED]";
   const categories = {
     employment: { label: "Employment", short: "Work", icon: "briefcase" },
     student: { label: "Student work", short: "Student", icon: "graduate" },
@@ -46,7 +47,8 @@
     return JSON.stringify([
       record.year, record.category, record.employer, record.description,
       record.from, record.to, record.precision, record.reportedDays,
-      record.workTime, record.periodLabel
+      record.workTime, record.periodLabel,
+      (record.financialDetails || []).map(detail => [detail.label, detail.amount])
     ]);
   }
 
@@ -97,7 +99,13 @@
       throw new Error("Annual flags and record/source notes must be arrays of text");
     }
     const years = dataset.years.map(year => ({ ...year, flags: [...year.flags] })).sort((a, b) => a.year - b.year);
-    const records = dataset.records.map(record => ({ ...record, notes: [...record.notes] }));
+    const records = dataset.records.map(record => {
+      const normalized = { ...record, notes: [...record.notes] };
+      if (record.financialDetails !== undefined) {
+        normalized.financialDetails = record.financialDetails.map(detail => ({ ...detail }));
+      }
+      return normalized;
+    });
     const source = {
       ...dataset.source,
       firstYear: Math.min(...years.map(year => year.year)),
@@ -137,6 +145,12 @@
           (record.workTime !== null && typeof record.workTime !== "string") ||
           !["interval", "counted"].includes(record.precision)) {
         throw new Error(`Invalid description, work time, or date precision for ${record.id}`);
+      }
+      if (record.financialDetails !== undefined &&
+          (!Array.isArray(record.financialDetails) || record.financialDetails.some(detail =>
+            !detail || typeof detail.label !== "string" || !detail.label.trim() ||
+            typeof detail.amount !== "string" || !detail.amount.trim()))) {
+        throw new Error(`Invalid financial details for ${record.id}`);
       }
       const windowDays = calendarDays(record.from, record.to);
       if (Number(record.from.slice(0, 4)) !== record.year || Number(record.to.slice(0, 4)) !== record.year) {
@@ -181,7 +195,8 @@
       const text = [
         record.year, record.employer, recordTitle(record), record.description,
         record.workTime, record.from, record.to, formatRange(record),
-        categories[record.category].label, record.reportedDays, ...record.notes
+        categories[record.category].label, record.reportedDays,
+        ...(record.financialDetails || []).map(detail => detail.label), ...record.notes
       ].join(" ").toLowerCase();
       return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));
     }
@@ -254,7 +269,7 @@
       "Hatched BETWEEN / AND bands show reporting windows with source-reported day counts, not continuous activity. Exact days are unspecified.",
       "Calendar-day counts are inclusive calculations of supplied intervals, not worked days, pension-credit days, or career tenure.",
       "Identical detail rows are grouped into cards with repetition counts. Every original row remains in CSV and JSON exports.",
-      "Financial-information rows are not separate employment intervals. No amounts, salaries, or job titles are inferred."
+      "Financial-information rows are not separate employment intervals. Monetary values, if supplied, remain only in this browser session and are redacted from ordinary exports."
     );
     source.notes.push("Day tiles use the full extract. Reported days sum distinct counted rows, including student work or any leave/other description; different rows may cover the same days. Calendar coverage merges overlapping FROM / TO dates within each category, includes weekends, and excludes counted windows and undated annual flags. Identical rows are counted once even across pages. Activity/leave overlaps are retained, not subtracted. These separate totals must not be added together or interpreted as exact worked/not-worked days.");
     const missingYears = [];
@@ -265,13 +280,15 @@
     if (overlaps.length) source.notes.push("Some supplied activity and leave intervals overlap. Both dates are retained; nothing is automatically corrected or subtracted.");
     if (latestActivity) source.notes.push(`The latest detailed activity ends on ${formatDate(latestActivity.to)}. Activity after that date is not established by this extract.`);
 
-    function toCsv() {
+    function toCsv(options = {}) {
+      const includeFinancialValues = options.includeFinancialValues === true;
       const header = [
         "Row type", "Year", "Status", "Category", "Employer (source wording)",
         "Description (source wording)", "From / Between", "To / And",
         "Source-reported days", "Work time (source wording)", "Date precision",
         "Period label (source wording)", "PDF page", "Source row ID",
-        "Annual inactivity / other", "Notes"
+        "Annual inactivity / other", "Financial fields",
+        "Notes"
       ];
       const sourceDate = iso => iso.split("-").reverse().join("/");
       const rows = [];
@@ -286,11 +303,33 @@
             record.employer, record.description, sourceDate(record.from), sourceDate(record.to),
             record.reportedDays, record.workTime,
             record.precision === "counted" ? "BETWEEN / AND: reporting window" : "FROM / TO: interval",
-            record.periodLabel, record.page, record.id, "", record.notes.join(" | ")
+            record.periodLabel, record.page, record.id, "",
+            (record.financialDetails || []).map(detail =>
+              `${detail.label}: ${includeFinancialValues ? detail.amount : REDACTED_FINANCIAL_VALUE}`
+            ).join(" | "),
+            record.notes.join(" | ")
           ]);
         }
       }
       return [header, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+    }
+
+    function toJson(options = {}) {
+      const includeFinancialValues = options.includeFinancialValues === true;
+      return JSON.stringify({
+        source,
+        years,
+        records: records.map(record => {
+          const exported = { ...record };
+          if (record.financialDetails !== undefined) {
+            exported.financialDetails = record.financialDetails.map(detail => ({
+              label: detail.label,
+              amount: includeFinancialValues ? detail.amount : REDACTED_FINANCIAL_VALUE
+            }));
+          }
+          return exported;
+        })
+      }, null, 2);
     }
 
     return {
@@ -298,11 +337,11 @@
       dateUtc, calendarDays, formatDate, formatRange, periodText, rangeGeometry,
       groupRecords, recordTitle, matchesRecord, matchesYear, getYearInfo,
       getStats, getOverlapNotes, toCsv,
-      toJson: () => JSON.stringify({ source, years, records }, null, 2)
+      toJson
     };
   }
 
-  const api = { create, dateUtc, calendarDays, categories };
+  const api = { create, dateUtc, calendarDays, categories, REDACTED_FINANCIAL_VALUE };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.CareerData = api;
 })(globalThis);

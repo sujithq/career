@@ -1,0 +1,58 @@
+{
+  "filename": "financial-layout.synthetic.pdf",
+  "pages": [
+    {
+      "number": 1,
+      "items": [
+        { "str": "CAREER HISTORY OF TAYLOR SYNTHETIC", "x": 180, "y": 780, "height": 12 },
+        { "str": "Page 1/13", "x": 530, "y": 800, "height": 8 },
+        { "str": "2024", "x": 40, "y": 740, "height": 14 },
+        { "str": "STATUS:", "x": 147, "y": 743.4, "height": 10 },
+        { "str": "Employee", "x": 192, "y": 743.4, "height": 10 },
+        { "str": "EMPLOYEE", "x": 28, "y": 700, "height": 8 },
+        { "str": "ACTIVITY", "x": 45, "y": 675, "height": 8 },
+        { "str": "BETWEEN", "x": 45, "y": 665, "height": 8 },
+        { "str": "AND", "x": 102, "y": 665, "height": 8 },
+        { "str": "NUMBER", "x": 159, "y": 665, "height": 8 },
+        { "str": "EMPLOYER", "x": 215, "y": 665, "height": 8 },
+        { "str": "WORK TIME", "x": 386, "y": 665, "height": 8 },
+        { "str": "01/02/2024", "x": 45, "y": 650, "height": 8 },
+        { "str": "31/05/2024", "x": 102, "y": 650, "height": 8 },
+        { "str": "72 days", "x": 159, "y": 650, "height": 8 },
+        { "str": "Synthetic North Ltd", "x": 215, "y": 650, "height": 8 },
+        { "str": "Part-time 32/40h-week", "x": 386, "y": 650, "height": 8 }
+      ]
+    },
+    {
+      "number": 2,
+      "items": [
+        { "str": "CAREER HISTORY OF TAYLOR SYNTHETIC", "x": 180, "y": 780, "height": 12 },
+        { "str": "Page 2/13", "x": 530, "y": 800, "height": 8 },
+        { "str": "ADDITIONAL FINANCIAL INFORMATION", "x": 45, "y": 730, "height": 8 },
+        { "str": "FROM", "x": 45, "y": 715, "height": 8 },
+        { "str": "TO", "x": 102, "y": 715, "height": 8 },
+        { "str": "EMPLOYER", "x": 215, "y": 715, "height": 8 },
+        { "str": "SALARY", "x": 330, "y": 715, "height": 8 },
+        { "str": "PREMIUM", "x": 400, "y": 715, "height": 8 },
+        { "str": "EARLY HOLIDAY PAY", "x": 470, "y": 715, "height": 8 },
+        { "str": "01/01/2024", "x": 45, "y": 700, "height": 8 },
+        { "str": "31/12/2024", "x": 102, "y": 700, "height": 8 },
+        { "str": "Synthetic North Ltd", "x": 215, "y": 700, "height": 8 },
+        { "str": "EUR 32000.00", "x": 330, "y": 700, "height": 8 },
+        { "str": "EUR 1250.50", "x": 400, "y": 700, "height": 8 },
+        { "str": "EUR 300.00", "x": 470, "y": 700, "height": 8 }
+      ]
+    },
+    { "number": 3, "items": [{ "str": "Page 3/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 4, "items": [{ "str": "Page 4/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 5, "items": [{ "str": "Page 5/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 6, "items": [{ "str": "Page 6/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 7, "items": [{ "str": "Page 7/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 8, "items": [{ "str": "Page 8/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 9, "items": [{ "str": "Page 9/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 10, "items": [{ "str": "Page 10/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 11, "items": [{ "str": "Page 11/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 12, "items": [{ "str": "Page 12/13", "x": 530, "y": 800, "height": 8 }] },
+    { "number": 13, "items": [{ "str": "Page 13/13", "x": 530, "y": 800, "height": 8 }] }
+  ]
+}
