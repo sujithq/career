@@ -137,9 +137,10 @@ caches.
 
 ## Develop and validate
 
-Use Node.js 24 and npm. The local `.npmrc` uses the Microsoft package proxy;
-GitHub-hosted Actions override that private host with the public npm registry
-because the private proxy is available only on the maintainer's machine:
+Use Node.js 24 and npm. The maintainer's local user/global npm configuration
+uses the Microsoft package proxy; GitHub-hosted Actions and Dependabot use the
+lockfile's public npm URLs because the private proxy is available only on the
+maintainer's machine:
 
 ```powershell
 npm ci
