@@ -86,3 +86,4 @@ console.log(
       .map(([name]) => name)
   })
 );
+process.exit(0);
