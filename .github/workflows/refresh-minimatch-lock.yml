@@ -20,13 +20,13 @@ jobs:
         with:
           node-version: 24
 
-      - name: Refresh exact dependency
+      - name: Remove direct dependency and refresh lock
         env:
           NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
           NPM_CONFIG_REPLACE_REGISTRY_HOST: always
-        run: >
-          npm install --package-lock-only --ignore-scripts --save-dev
-          --save-exact minimatch@11.0.10
+        run: |
+          npm pkg delete devDependencies.minimatch
+          npm update minimatch --package-lock-only --ignore-scripts
 
       - name: Upload refreshed manifests
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
