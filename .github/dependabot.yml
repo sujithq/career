@@ -1,15 +1,8 @@
 version: 2
 
-registries:
-  microsoft-npm:
-    type: npm-registry
-    url: https://packagefeedproxy.microsoft.io/npm/
-
 updates:
   - package-ecosystem: npm
     directory: /
-    registries:
-      - microsoft-npm
     schedule:
       interval: weekly
 

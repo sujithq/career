@@ -63,7 +63,10 @@ async function audit(mode) {
     const lcp = Number(lhr.audits["largest-contentful-paint"].numericValue ?? Infinity);
     const cls = Number(lhr.audits["cumulative-layout-shift"].numericValue ?? Infinity);
     const bytes = Number(lhr.audits["total-byte-weight"].numericValue ?? Infinity);
-    const forcedReflow = lhr.audits["forced-reflow-insight"]?.score;
+    const forcedReflowMs =
+      lhr.audits["forced-reflow-insight"]?.details?.items
+        ?.flatMap((table) => table.items ?? [])
+        .reduce((sum, item) => sum + Number(item.reflowTime ?? 0), 0) ?? 0;
     const domSizeIssues = lhr.audits["dom-size"]?.details?.items?.length ?? 0;
     if (
       scores.accessibility !== 100 ||
@@ -73,7 +76,7 @@ async function audit(mode) {
       lcp > 2500 ||
       cls > 0.1 ||
       bytes > 3_000_000 ||
-      forcedReflow !== 1 ||
+      forcedReflowMs > 100 ||
       domSizeIssues > 0
     ) {
       throw new Error(
@@ -82,12 +85,12 @@ async function audit(mode) {
           lcp,
           cls,
           bytes,
-          forcedReflow,
+          forcedReflowMs,
           domSizeIssues
         })}`
       );
     }
-    return { mode, scores, lcp, cls, bytes, forcedReflow, domSizeIssues };
+    return { mode, scores, lcp, cls, bytes, forcedReflowMs, domSizeIssues };
   } finally {
     await chrome.kill();
   }

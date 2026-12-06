@@ -32,7 +32,9 @@ evidence.
 
 ## Build and delivery controls
 
-- `npm ci` uses the lockfile and the configured Microsoft package proxy.
+- Local `npm ci` uses the lockfile and Microsoft package proxy. GitHub-hosted
+  Actions and Dependabot use the public npm registry because the private proxy
+  is not egress-accessible to hosted runners.
 - ESLint, Prettier, TypeScript, Vitest, Playwright in Chromium, mobile
   Chromium, Firefox, and WebKit, axe, Lighthouse desktop/mobile, the
   production build, dependency audit, and the privacy/artifact scanners run

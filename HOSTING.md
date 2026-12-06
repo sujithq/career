@@ -53,6 +53,7 @@ possibly cost, and is not part of the current GitHub Pages repository.
 `scripts/smoke-production.mjs` records which security headers GitHub Pages did
 and did not return after each deployment. `scripts/check-lighthouse.mjs`
 requires accessibility 100, best practices 100, SEO 100, performance at least
-95, LCP at most 2.5 seconds, CLS at most 0.1, and a 3 MB navigation byte budget.
+95, LCP at most 2.5 seconds, CLS at most 0.1, at most 100 ms of forced reflow,
+and a 3 MB navigation byte budget.
 The workflow only succeeds after the tested `dist` artifact is deployed and
 the live smoke test passes.

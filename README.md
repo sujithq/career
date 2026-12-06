@@ -137,7 +137,9 @@ caches.
 
 ## Develop and validate
 
-Use Node.js 24 and npm with the repository's Microsoft package proxy:
+Use Node.js 24 and npm. The local `.npmrc` uses the Microsoft package proxy;
+GitHub-hosted Actions override that private host with the public npm registry
+because the private proxy is available only on the maintainer's machine:
 
 ```powershell
 npm ci
