@@ -1,131 +1,154 @@
 # Career Atlas
 
-A private, offline horizontal timeline viewer for readable English
+A private, browser-local horizontal timeline viewer for readable English
 mycareer.be career-history PDFs.
 
 ## Open and import
 
-Open `index.html` in the in-app Browser canvas using its clean file URL, or
-directly from the project folder. Keep the JavaScript files, `styles.css`,
-and the `vendor` folder together. Using the application needs no installation,
-server, account, internet connection, or external fonts.
+Use [Career Atlas](https://career.quintelier.dev/) or run the Vite development
+server locally:
+
+```powershell
+npm ci
+npm run dev
+```
 
 The initial timeline is a **fictional demo**. Its names, employers, dates,
 durations, and page references are invented; it contains no actual personal
 career data.
 
-Choose **Import career PDF** to select your own mycareer.be export. PDF.js reads
-the file locally in the browser. The name, year range, employers, records,
-source pages, notes, and exports are replaced by the imported document's data.
-Import progress is displayed. Invalid, scanned, password-protected, non-English,
-or unsupported PDFs produce an explicit error and leave the current timeline
-unchanged. **Reset to fictional demo** discards the imported view.
+Choose **Import career PDF** to select a PDF. The browser reads and validates it
+with a locally bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader.
+Supported English mycareer.be exports are detected by document headers:
 
-No PDF or extracted career data is uploaded, stored in browser storage, or sent
-to analytics. Reloading restores the fictional demo. CSV/JSON files you
-explicitly download contain the current timeline's data; share them only
-intentionally.
+- the standard layout without monetary columns; and
+- the salary/premium layout with `SALARY`, `PREMIUM`, and `EARLY HOLIDAY PAY`
+  columns.
 
-## GitHub Pages
+The importer preserves employers, dates, work-time wording, counted days,
+leave, annual status, page references, financial labels, and supplied financial
+amounts in the current in-memory model. Invalid, scanned, password-protected,
+non-English, or unsupported PDFs produce an explicit error and leave the
+current timeline unchanged. **Reset to fictional demo** discards the imported
+model and all imported display state.
 
-The static demo is published at
-<https://career.quintelier.dev/>. Its GitHub Pages origin is
-<https://sujithq.github.io/career/>.
+The PDF and extracted model are not uploaded, sent to analytics, or stored in
+browser storage. Reloading also restores the fictional demo. See
+[PRIVACY.md](PRIVACY.md) for the data lifecycle and
+[SECURITY.md](SECURITY.md) for the threat model and reporting process.
 
-GitHub Actions deploys the repository's static root whenever `main` is updated.
-The workflow can also be started manually from the repository's **Actions**
-tab. Imported PDFs remain in the browser; the hosted site does not upload them
-or send their contents to a server.
+## Financial information and exports
+
+Financial labels are visible on financial cards and in record details. Amounts
+stay hidden by the privacy default until the user explicitly selects **Reveal
+values** for the current session. The reveal state resets on another import or
+when returning to the demo.
+
+CSV and JSON exports retain all source rows and annual summaries, regardless of
+timeline filters:
+
+- **Privacy-safe CSV/JSON** replaces every supplied financial amount with
+  `[REDACTED]`.
+- **Sensitive CSV/JSON** includes the financial values only after the user
+  chooses the separately labelled sensitive export action.
+
+Files are generated locally with browser download APIs. Downloads are not
+uploaded by Career Atlas, but sensitive files remain on the device according
+to browser and operating-system settings. Formula-like CSV text is prefixed
+with an apostrophe for spreadsheet safety. JSON retains the selected export's
+exact source values.
 
 ## Explore
 
-- The full year axis adapts to each PDF. Missing years are marked as absent from
-  the source, never as inferred career breaks.
+- The complete year axis adapts to each PDF. Missing years are marked as absent
+  from the source, never as inferred career breaks.
 - Drag empty timeline space, swipe horizontally, use Shift + mouse wheel, or
   focus the timeline and press Left/Right. Home/End jump to the first/last year.
-- Use the overview, year selector, First/Latest controls, and zoom.
-- Search employer names, years, work arrangements, or source descriptions.
-  Category filters apply to cards and related-record lists.
+- Search employer names, years, work arrangements, leave descriptions, or
+  financial-field labels. Category filters apply to cards and related lists.
 - Select a record for its dates, work time, source-reported day count, PDF page,
-  original wording, and source row IDs.
-- Close the source guide with its X or Got it button; neither submits a form.
-- CSV and JSON downloads always retain all current source rows and annual
-  summaries, regardless of filters. Repeated financial rows remain traceable.
-  Formula-like CSV text is prefixed with an apostrophe for spreadsheet safety;
-  JSON retains the exact source values.
+  original wording, source row IDs, and available financial labels.
 - Print unfolds the visible timeline into year sections. Reset filters first
   when a complete printed view is needed.
 
 ## Overview tiles
 
-The tiles always describe the **full current extract**, regardless of timeline
-filters, and recalculate after importing a PDF or returning to the demo.
+The tiles always describe the **full current extract**, regardless of filters.
 
-- **Reported activity / leave days:** sums of the supplied BETWEEN/AND day
-  counts. Activity includes student work; leave includes every leave/other
-  description. Identical rows count once, including repeats across pages.
-  Different reporting rows can cover the same days, so these are row-count
-  totals, not distinct worked or absent days.
-- **Activity / leave calendar days:** inclusive unique dates covered by
-  FROM/TO intervals. Overlapping dates within each category count once.
-  Weekends are included; counted windows, financial records, and undated
-  annual flags are excluded. Activity and leave remain separate; neither
-  is subtracted from the other or added to reported-day totals.
+- **Reported activity / leave days:** supplied BETWEEN/AND day counts.
+  Identical rows count once; different rows can cover the same dates.
+- **Activity / leave calendar days:** inclusive unique dates covered by FROM/TO
+  intervals. Overlaps count once within each category and weekends are included.
 - **Years with activity:** years containing employment or student-work detail.
-- **Detailed leave types:** distinct source descriptions in leave/other rows,
-  not inferred types or a count of leave episodes.
+- **Detailed leave types:** distinct source descriptions in leave/other rows.
 - **Calendar overlap days:** unique dates shared by supplied activity and leave
-  intervals, without treating counted windows as continuous coverage.
-- **Years without details:** missing years plus annual-status-only years,
-  with their separate counts shown. These are not inferred career breaks.
+  intervals.
+- **Years without details:** missing plus annual-status-only years.
 
-A dash indicates that the necessary counted rows or dated intervals were not
-supplied. It does not mean zero actual work or leave. These PDFs do not establish
-an exact worked/not-worked day total, a working-week calendar, or unemployment.
+A dash means the necessary rows were not supplied, not that the actual measure
+is zero. These extracts do not establish an exact worked/not-worked day total, a
+working-week calendar, or unemployment.
 
 ## Source fidelity
 
-The importer recognises mycareer.be's English annual-status blocks and
-FROM/TO or BETWEEN/AND tables for activity, student work, inactivity/other,
-and additional financial information. It uses PDF text positions to keep
-wrapped fields and columns together, including work-time ratios. Every dated
-field must map to a supported row; unrecognised dated text, missing fields,
-unexpected columns, and invalid dates/counts stop the import rather than
-silently dropping data.
+The importer recognises English annual-status blocks and FROM/TO or
+BETWEEN/AND tables for activity, student work, inactivity/other, and
+additional financial information. It uses PDF text positions to keep wrapped
+fields and columns together. Every dated field must map to a supported row;
+unrecognised dated text, missing fields, unexpected columns, and invalid
+dates/counts stop the import rather than dropping data.
 
 Solid bands represent supplied intervals. Hatched bands represent reporting
-windows with day counts, not activity on every day in those windows. Inclusive
-calendar-day calculations are not worked-day counts or total career tenure.
-Annual-only status does not establish an employer. Overlapping activity/leave
-intervals are flagged without correction or subtraction. No job titles,
-salaries, financial amounts, or employment continuity are inferred.
+windows, not activity on every day in the window. Inclusive calendar-day
+calculations are not worked-day counts or career tenure. Annual-only status
+does not establish an employer. Overlapping dates are flagged without
+correction or subtraction. No job titles, employment continuity, or unreported
+financial values are inferred.
 
-The local PDF reader uses its supported in-document worker handler, so imports
-also work from file previews without requiring a cross-origin web worker.
-PDF JavaScript/evaluation is not enabled. Only bundled local reader assets
-can be requested; no CDN or remote service is used.
+## Architecture
+
+The [Vite](https://vite.dev/) and [TypeScript](https://www.typescriptlang.org/)
+source is separated by responsibility:
+
+- `src/domain`: validated career model, date calculations, and fictional demo.
+- `src/ingestion`: PDF reading, header-based format detection, positional
+  parsers, normalization, and ingestion orchestration.
+- `src/exporters`: privacy-safe CSV/JSON generation and local download.
+- `src/ui`: session state, rendering, controls, and import/export orchestration.
+- `src/styles`: application styling.
+- `tests/fixtures`: synthetic, redacted page fixtures for both supported layouts.
+
+PDF bytes and extracted model references stay in the active browser session.
+PDF.js reads text only; JavaScript evaluation and external services are not used.
+The build copies the package's local CMap, font, WASM, and license assets into
+the output instead of using a CDN.
 
 ## Develop and validate
 
-The local PDF.js bundles are already included in `vendor/pdfjs`. To rebuild
-them after changing dependencies, use Node.js and npm:
+Use Node.js 24 and npm with the repository's Microsoft package proxy:
 
 ```powershell
-npm install --ignore-scripts --no-fund
-node .\build-pdf.mjs
+npm ci
+npm run dev
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run test:e2e
+npm run build
+npm run privacy:check
 ```
 
-Validate the data model, parser, and JavaScript:
+`npm run check` runs the full local quality, browser, build, and privacy gates.
+[Playwright](https://playwright.dev/) generates synthetic PDFs from the
+version-controlled fixtures; real PDFs are never used in tests.
 
-```powershell
-node --test .\career-data.test.js .\career-pdf.test.js
-node --check .\app.js
-```
+## GitHub Pages
 
-`career-data.js` creates an independent model for each document.
-`career-pdf.js` reads and validates PDF tables.
-`demo-data.js` contains only fictional sample data.
-`app.js` renders the current model and owns the import interface.
+The deployment is served at <https://career.quintelier.dev/>. The GitHub Pages
+origin is <https://sujithq.github.io/career/>.
 
-PDF.js and its accompanying license/assets are bundled locally from
-`pdfjs-dist`; `build-pdf.mjs` uses esbuild to generate classic browser scripts.
+Pushes and pull requests run `Career Atlas CI`. Pushes to `main` and manual
+workflow runs execute the same checks, upload only tested `dist/`, and deploy
+that exact artifact with the GitHub Pages OIDC deployment token. Workflow
+actions are pinned to full commit SHAs and granted least-privilege permissions.

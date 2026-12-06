@@ -41,7 +41,12 @@
         { "str": "2019", "x": 40, "y": 740, "height": 14 },
         { "str": "STATUS:", "x": 147, "y": 743.4, "height": 10 },
         { "str": "Job seeker", "x": 192, "y": 743.4, "height": 10 },
-        { "str": "INACTIVITY OR OTHER: Parental leave (illustrative)", "x": 147, "y": 700, "height": 10 }
+        {
+          "str": "INACTIVITY OR OTHER: Parental leave (illustrative)",
+          "x": 147,
+          "y": 700,
+          "height": 10
+        }
       ]
     }
   ]
