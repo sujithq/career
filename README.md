@@ -26,6 +26,16 @@ to analytics. Reloading restores the fictional demo. CSV/JSON files you
 explicitly download contain the current timeline's data; share them only
 intentionally.
 
+## GitHub Pages
+
+The static demo is published at
+<https://sujithq.github.io/career/>.
+
+GitHub Actions deploys the repository's static root whenever `main` is updated.
+The workflow can also be started manually from the repository's **Actions**
+tab. Imported PDFs remain in the browser; the hosted site does not upload them
+or send their contents to a server.
+
 ## Explore
 
 - The full year axis adapts to each PDF. Missing years are marked as absent from
