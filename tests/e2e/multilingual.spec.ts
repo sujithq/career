@@ -76,6 +76,10 @@ test("all interface locales localize the shell without mixed UI text", async ({
       "content",
       MESSAGES[locale]["meta.description"]
     );
+    await expect(page.locator("#source-page-count")).toContainText("5");
+    await expect(page.locator("#calendar-years-note")).toContainText(/\d/);
+    await expect(page.locator("#activity-reported-note")).toContainText(/\d/);
+    await expect(page.locator("#leave-calendar-note")).toContainText(/\d/);
     const mismatches = await page.locator("[data-i18n]").evaluateAll(
       (nodes, expectedMessages) =>
         nodes
