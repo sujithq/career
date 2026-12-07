@@ -1,10 +1,15 @@
+import { calendarDays, formatDate, rangeGeometry, uniqueCalendarDays } from "./dates";
 import {
-  calendarDays,
-  formatDate,
-  formatRange,
-  rangeGeometry,
-  uniqueCalendarDays
-} from "./dates";
+  categoryLabel,
+  DEFAULT_UI_LOCALE,
+  descriptionsLabel,
+  financialFieldLabel,
+  formatDate as formatLocalizedDate,
+  formatDateRange,
+  statusLabel,
+  t,
+  workTimeLabel
+} from "../i18n/i18n";
 import {
   CATEGORY_INFO,
   type CareerDataset,
@@ -15,6 +20,7 @@ import {
   type NormalizedCareerRecord,
   type NormalizedCareerSource,
   type Overlap,
+  type UiLocale,
   type YearInfo
 } from "./types";
 
@@ -53,10 +59,56 @@ function recordKey(record: NormalizedCareerRecord): string {
 }
 
 function cloneRecord(record: CareerRecord): NormalizedCareerRecord {
+  const descriptionKeys =
+    record.descriptionKeys ??
+    (record.category === "employment"
+      ? ["activity" as const]
+      : record.category === "student"
+        ? ["studentWork" as const]
+        : record.category === "financial"
+          ? ["additionalFinancialInformation" as const]
+          : /parental leave/i.test(record.description)
+            ? ["parentalLeave" as const]
+            : /leave without pay/i.test(record.description)
+              ? ["leaveWithoutPay" as const]
+              : /incapacity for work/i.test(record.description)
+                ? ["incapacityShorterThanOneYear" as const]
+                : /carensday/i.test(record.description)
+                  ? ["carensday" as const]
+                  : ["unknown" as const]);
+  const workTimeKey =
+    record.workTimeKey ??
+    (record.workTime?.toLocaleLowerCase().startsWith("full-time")
+      ? "fullTime"
+      : record.workTime?.toLocaleLowerCase().startsWith("part-time")
+        ? "partTime"
+        : "unknown");
+  const periodLabelKey =
+    record.periodLabelKey ??
+    (/^full period$/i.test(record.periodLabel ?? "") ? "fullPeriod" : "unknown");
   return {
     ...record,
+    descriptionKey: record.descriptionKey ?? descriptionKeys[0] ?? "unknown",
+    descriptionKeys,
+    workTimeKey,
+    workTimeRatio:
+      record.workTimeRatio ??
+      /\d+\s*\/\s*\d+/.exec(record.workTime ?? "")?.[0]?.replace(/\s+/g, "") ??
+      null,
+    periodLabelKey,
     notes: [...record.notes],
     financialDetails: (record.financialDetails ?? []).map((detail) => ({
+      key:
+        detail.key ??
+        (/salary/i.test(detail.label)
+          ? "salary"
+          : /premium/i.test(detail.label)
+            ? "premium"
+            : /benefits in kind/i.test(detail.label)
+              ? "benefitsInKind"
+              : /early hol(?:y|i)day pay/i.test(detail.label)
+                ? "earlyHolidayPay"
+                : "other"),
       ...detail
     }))
   };
@@ -197,7 +249,28 @@ export class CareerModel {
     validateCareerDataset(dataset);
 
     this.years = dataset.years
-      .map((year) => ({ ...year, flags: [...year.flags] }))
+      .map((year) => ({
+        ...year,
+        statusKey:
+          year.statusKey ??
+          (/^employee$/i.test(year.status)
+            ? "employee"
+            : /^job seeker$/i.test(year.status)
+              ? "jobSeeker"
+              : "unknown"),
+        flags: [...year.flags],
+        flagKeys:
+          year.flagKeys ??
+          year.flags.map((flag) =>
+            /parental leave/i.test(flag)
+              ? ["parentalLeave"]
+              : /leave without pay/i.test(flag)
+                ? ["leaveWithoutPay"]
+                : /training leave/i.test(flag)
+                  ? ["trainingLeave"]
+                  : ["unknown"]
+          )
+      }))
       .sort((left, right) => left.year - right.year);
     this.records = dataset.records.map(cloneRecord);
     const firstYear = Math.min(...this.years.map((year) => year.year));
@@ -207,6 +280,7 @@ export class CareerModel {
       firstYear,
       lastYear,
       format: dataset.source.format ?? "standard",
+      language: dataset.source.language ?? "en",
       notes: [...(dataset.source.notes ?? [])]
     };
 
@@ -314,28 +388,41 @@ export class CareerModel {
     return Array.from(result.values());
   }
 
-  recordTitle(record: NormalizedCareerRecord): string {
+  recordTitle(
+    record: NormalizedCareerRecord,
+    locale: UiLocale = DEFAULT_UI_LOCALE
+  ): string {
     if (record.employer)
       return this.employers[record.employer]?.name ?? record.employer;
-    if (record.description === ILLNESS) return "Incapacity for work";
-    if (/^Carensday\b/.test(record.description)) return "Carensday";
-    if (/^Leave without pay\b/.test(record.description)) return "Leave without pay";
-    return record.description;
+    return descriptionsLabel(record.descriptionKeys, locale);
   }
 
-  periodText(record: NormalizedCareerRecord): string {
+  periodText(
+    record: NormalizedCareerRecord,
+    locale: UiLocale = DEFAULT_UI_LOCALE
+  ): string {
     const days =
       record.precision === "counted"
         ? record.reportedDays
         : calendarDays(record.from, record.to);
     const safeDays = days ?? 0;
-    return `${safeDays} ${
-      record.precision === "counted" ? "reported" : "calendar"
-    } ${safeDays === 1 ? "day" : "days"}`;
+    return t(
+      locale,
+      record.precision === "counted"
+        ? "record.periodReported"
+        : "record.periodCalendar",
+      {
+        count: safeDays,
+        unit: t(locale, safeDays === 1 ? "record.day" : "record.days")
+      }
+    );
   }
 
-  formatRange(record: NormalizedCareerRecord): string {
-    return formatRange(record.from, record.to);
+  formatRange(
+    record: NormalizedCareerRecord,
+    locale: UiLocale = DEFAULT_UI_LOCALE
+  ): string {
+    return formatDateRange(record.from, record.to, locale);
   }
 
   rangeGeometry(record: NormalizedCareerRecord): {
@@ -345,9 +432,21 @@ export class CareerModel {
     return rangeGeometry(record.year, record.from, record.to);
   }
 
-  matchesYear(summary: CareerDataset["years"][number] | null, query = ""): boolean {
+  matchesYear(
+    summary: CareerDataset["years"][number] | null,
+    query = "",
+    locale: UiLocale = DEFAULT_UI_LOCALE
+  ): boolean {
     if (!summary) return false;
-    const text = [summary.year, summary.status, ...summary.flags]
+    const flagText =
+      summary.flagKeys?.flatMap((keys) =>
+        keys.map((key) => descriptionsLabel([key], locale))
+      ) ?? summary.flags;
+    const text = [
+      summary.year,
+      statusLabel(summary.statusKey ?? "unknown", locale),
+      ...flagText
+    ]
       .join(" ")
       .toLowerCase();
     return query
@@ -357,19 +456,25 @@ export class CareerModel {
       .every((word) => text.includes(word));
   }
 
-  matchesRecord(record: NormalizedCareerRecord, query = ""): boolean {
+  matchesRecord(
+    record: NormalizedCareerRecord,
+    query = "",
+    locale: UiLocale = DEFAULT_UI_LOCALE
+  ): boolean {
     const text = [
       record.year,
       record.employer,
-      this.recordTitle(record),
-      record.description,
-      record.workTime,
+      this.recordTitle(record, locale),
+      descriptionsLabel(record.descriptionKeys, locale),
+      workTimeLabel(record.workTimeKey, record.workTimeRatio, locale),
       record.from,
       record.to,
-      this.formatRange(record),
-      CATEGORY_INFO[record.category].label,
+      this.formatRange(record, locale),
+      categoryLabel(record.category, locale),
       record.reportedDays,
-      ...record.financialDetails.map((detail) => detail.label),
+      ...record.financialDetails.map((detail) =>
+        detail.key ? financialFieldLabel(detail.key, locale) : detail.label
+      ),
       ...record.notes
     ]
       .join(" ")
@@ -401,19 +506,50 @@ export class CareerModel {
     };
   }
 
-  getOverlapNotes(record: NormalizedCareerRecord): string[] {
+  getOverlapNotes(
+    record: NormalizedCareerRecord,
+    locale: UiLocale = DEFAULT_UI_LOCALE
+  ): string[] {
     return this.overlaps
       .filter(
         (overlap) => overlap.workId === record.id || overlap.leaveId === record.id
       )
-      .map(
-        (overlap) =>
-          `The source activity and leave intervals overlap on ${
+      .map((overlap) =>
+        t(locale, "record.overlapNote", {
+          range:
             overlap.from === overlap.to
-              ? formatDate(overlap.from)
-              : formatRange(overlap.from, overlap.to)
-          }. Both source intervals are retained.`
+              ? formatLocalizedDate(overlap.from, locale)
+              : formatDateRange(overlap.from, overlap.to, locale)
+        })
       );
+  }
+
+  getSourceNotes(locale: UiLocale): string[] {
+    const notes = [
+      t(locale, "note.annualStatus"),
+      t(locale, "note.countedWindows"),
+      t(locale, "note.calendar"),
+      t(locale, "note.duplicates"),
+      t(locale, "note.financial"),
+      t(locale, "note.dayTiles")
+    ];
+    const yearNumbers = new Set(this.years.map((year) => year.year));
+    const missing: number[] = [];
+    for (let year = this.source.firstYear; year <= this.source.lastYear; year++) {
+      if (!yearNumbers.has(year)) missing.push(year);
+    }
+    if (missing.length) {
+      notes.push(t(locale, "note.missingYears", { years: missing.join(", ") }));
+    }
+    if (this.overlaps.length) notes.push(t(locale, "note.overlaps"));
+    if (this.latestActivity) {
+      notes.push(
+        t(locale, "note.latest", {
+          date: formatLocalizedDate(this.latestActivity.to, locale)
+        })
+      );
+    }
+    return notes;
   }
 
   getStats(): CareerStats {
@@ -436,7 +572,13 @@ export class CareerModel {
       ).length,
       missingYears: calendarYears - this.years.length,
       activityYears: new Set(activity.map((record) => record.year)).size,
-      leaveTypes: new Set(leave.map((record) => record.description)).size,
+      leaveTypes: new Set(
+        leave.map(
+          (record) =>
+            record.descriptionKeys.filter((key) => key !== "unknown").join("|") ||
+            record.description
+        )
+      ).size,
       activityDays,
       leaveDays,
       overlapDays:

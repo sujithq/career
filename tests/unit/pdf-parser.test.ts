@@ -48,7 +48,7 @@ describe("position-based PDF parser", () => {
       to: "2016-08-14"
     });
     expect(leave && career.getOverlapNotes(leave)[0]).toMatch(
-      /10 Aug 2016 - 14 Aug 2016/
+      /10 Aug 2016 . 14 Aug 2016/
     );
     expect(career.getYearInfo(2016).pages).toEqual([1, 2]);
     expect(career.getYearInfo(2016).summary?.flags).toEqual([
@@ -84,11 +84,11 @@ describe("position-based PDF parser", () => {
 
   it("rejects scanned and unrelated PDFs", () => {
     expect(() => parse([{ number: 1, items: [] }], "scan.pdf")).toThrow(
-      /No readable English mycareer/
+      /No readable supported mycareer|No supported .* mycareer/i
     );
     expect(() =>
       parse([{ number: 1, items: [pdfItem("Meeting notes", 40, 700)] }], "notes.pdf")
-    ).toThrow(/No readable English mycareer/);
+    ).toThrow(/No readable supported mycareer|No supported .* mycareer/i);
   });
 
   it("rejects unmapped dates and unsupported columns", () => {

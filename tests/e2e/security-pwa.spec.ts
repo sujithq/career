@@ -101,6 +101,14 @@ test("installed static caches support offline reload and PDF import", async ({
   await expect(page.locator("#import-status")).toContainText(
     "Imported standard-layout.synthetic.pdf"
   );
+  await page.locator("#app-language").selectOption("nl-BE");
+  await expect(page.locator("html")).toHaveAttribute("lang", "nl-BE");
+  await page.locator("#export-menu > summary").click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#export-json").click();
+  await expect
+    .poll(async () => (await downloadPromise).suggestedFilename())
+    .toBe("career-atlas.json");
 
   const cacheReport = await page.evaluate(async () => {
     const cacheNames = await caches.keys();

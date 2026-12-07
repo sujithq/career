@@ -16,9 +16,38 @@ export const RECORD_CATEGORY_ORDER = [
 export type RecordCategory = (typeof RECORD_CATEGORY_ORDER)[number];
 export type Category = RecordCategory | "summary";
 export type CareerFormat = "standard" | "salary-premium";
+export type PdfLanguage = "en" | "fr" | "nl" | "de";
+export type UiLocale = "en-GB" | "fr-BE" | "nl-BE" | "de-BE";
 export type DatePrecision = "interval" | "counted";
+export type AnnualStatusKey = "employee" | "jobSeeker" | "unknown";
+export type DescriptionKey =
+  | "activity"
+  | "additionalFinancialInformation"
+  | "studentWork"
+  | "parentalLeave"
+  | "careerBreakParentalLeave"
+  | "leaveWithoutPay"
+  | "incapacityShorterThanOneYear"
+  | "carensday"
+  | "fullUnemployment"
+  | "bridgingPremiumFlanders"
+  | "trainingLeave"
+  | "unknown";
+export type WorkTimeKey =
+  | "fullTime"
+  | "partTime"
+  | "fullTimeWithNonSituableAbsences"
+  | "unknown";
+export type PeriodLabelKey = "fullPeriod" | "unknown";
+export type FinancialFieldKey =
+  | "salary"
+  | "premium"
+  | "benefitsInKind"
+  | "earlyHolidayPay"
+  | "other";
 
 export interface FinancialDetail {
+  key?: FinancialFieldKey;
   label: string;
   amount: string;
 }
@@ -29,12 +58,17 @@ export interface CareerRecord {
   category: RecordCategory;
   employer: string | null;
   description: string;
+  descriptionKey?: DescriptionKey;
+  descriptionKeys?: DescriptionKey[];
   from: string;
   to: string;
   precision: DatePrecision;
   reportedDays: number | null;
   workTime: string | null;
+  workTimeKey?: WorkTimeKey;
+  workTimeRatio?: string | null;
   periodLabel: string | null;
+  periodLabelKey?: PeriodLabelKey;
   page: number;
   notes: string[];
   financialDetails?: FinancialDetail[];
@@ -43,8 +77,10 @@ export interface CareerRecord {
 export interface AnnualSummary {
   year: number;
   status: string;
+  statusKey?: AnnualStatusKey;
   page: number;
   flags: string[];
+  flagKeys?: DescriptionKey[][];
 }
 
 export interface CareerSource {
@@ -55,6 +91,7 @@ export interface CareerSource {
   pages: number;
   isDemo: boolean;
   format?: CareerFormat;
+  language?: PdfLanguage;
   notes?: string[];
   firstYear?: number;
   lastYear?: number;
@@ -71,10 +108,15 @@ export interface NormalizedCareerSource extends CareerSource {
   firstYear: number;
   lastYear: number;
   format: CareerFormat;
+  language: PdfLanguage;
 }
 
 export interface NormalizedCareerRecord extends CareerRecord {
+  descriptionKeys: DescriptionKey[];
   financialDetails: FinancialDetail[];
+  workTimeKey: WorkTimeKey;
+  workTimeRatio: string | null;
+  periodLabelKey: PeriodLabelKey;
 }
 
 export interface GroupedCareerRecord extends NormalizedCareerRecord {

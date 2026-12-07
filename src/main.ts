@@ -1,12 +1,8 @@
 import "./styles/styles.css";
-import { CsvCareerExporter } from "./exporters/csv-exporter";
 import { BrowserDownloadService } from "./exporters/download";
-import { JsonCareerExporter } from "./exporters/json-exporter";
 import { HeaderPdfFormatDetector } from "./ingestion/format-detector";
-import {
-  SalaryPremiumPdfParser,
-  StandardPdfParser
-} from "./ingestion/parsers/position-parser";
+import { HeaderPdfLanguageDetector } from "./ingestion/language-detector";
+import { createPdfParser } from "./ingestion/parsers/position-parser";
 import { BrowserPdfReader } from "./ingestion/pdf-reader";
 import { CareerIngestionService } from "./ingestion/service";
 import { CareerApp } from "./ui/career-app";
@@ -19,15 +15,15 @@ if (window.self !== window.top) {
   const app = new CareerApp({
     ingestion: new CareerIngestionService(
       new BrowserPdfReader(),
+      new HeaderPdfLanguageDetector(),
       new HeaderPdfFormatDetector(),
-      [new StandardPdfParser(), new SalaryPremiumPdfParser()]
+      (["en", "fr", "nl", "de"] as const).flatMap((language) => [
+        createPdfParser(language, "standard"),
+        createPdfParser(language, "salary-premium")
+      ])
     ),
     renderer: new TimelineRenderer(),
     session: new CareerSession(),
-    exporters: {
-      csv: new CsvCareerExporter(),
-      json: new JsonCareerExporter()
-    },
     downloads: new BrowserDownloadService()
   });
 

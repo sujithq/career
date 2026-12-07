@@ -28,15 +28,39 @@ const entryScripts = files.filter((filename) =>
 if (entryScripts.length !== 1) {
   throw new Error(`Expected one initial entry script, found ${entryScripts.length}`);
 }
-const entryBytes = (await readFile(entryScripts[0])).byteLength;
-const entryGzipBytes = gzipSync(await readFile(entryScripts[0])).byteLength;
-if (entryBytes > 80_000 || entryGzipBytes > 25_000) {
+const sourceHtml = await readFile(path.join(dist, "index.html"), "utf8");
+const startupScripts = new Set(entryScripts);
+for (const match of sourceHtml.matchAll(
+  /<link[^>]+rel="modulepreload"[^>]+href="([^"]+\.js)"[^>]*>/g
+)) {
+  startupScripts.add(path.join(dist, match[1].replace(/^\.?\//, "")));
+}
+const defaultCatalogs = files.filter((filename) =>
+  /[/\\]assets[/\\]messages-en-[^/\\]+\.js$/.test(filename)
+);
+if (defaultCatalogs.length !== 1) {
+  throw new Error(
+    `Expected one default locale catalog, found ${defaultCatalogs.length}`
+  );
+}
+startupScripts.add(defaultCatalogs[0]);
+const scriptContents = await Promise.all(
+  [...startupScripts].map((filename) => readFile(filename))
+);
+const entryBytes = scriptContents.reduce(
+  (total, content) => total + content.byteLength,
+  0
+);
+const entryGzipBytes = scriptContents.reduce(
+  (total, content) => total + gzipSync(content).byteLength,
+  0
+);
+if (entryBytes > 100_000 || entryGzipBytes > 32_000) {
   throw new Error(
     `Initial JavaScript budget exceeded: ${entryBytes} bytes, ${entryGzipBytes} gzipped`
   );
 }
 
-const sourceHtml = await readFile(path.join(dist, "index.html"), "utf8");
 for (const marker of [
   '<meta name="theme-color"',
   'rel="manifest"',
@@ -79,5 +103,5 @@ if (
 }
 
 console.log(
-  `Production artifact passed: no sourcemaps, initial JS ${entryBytes} bytes (${entryGzipBytes} gzipped), offline worker present.`
+  `Production artifact passed: no sourcemaps, startup JS ${entryBytes} bytes (${entryGzipBytes} gzipped across ${startupScripts.size} scripts), offline worker present.`
 );

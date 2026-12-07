@@ -1,22 +1,22 @@
 import type { CareerModel } from "../domain/career-model";
-import type { CareerExporter } from "../exporters/types";
 import type { DownloadService } from "../exporters/download";
 import type { CareerIngestionService } from "../ingestion/service";
+import {
+  applyStaticTranslations,
+  DEFAULT_UI_LOCALE,
+  isUiLocale,
+  t
+} from "../i18n/i18n";
+import { loadMessageCatalog } from "../i18n/message-catalog";
 import { byId } from "./dom";
 import type { TimelineRenderer } from "./renderer";
 import type { CareerSession } from "./session";
 import { createTimelineState, type TimelineState, ZOOM_WIDTHS } from "./timeline-state";
 
-interface Exporters {
-  csv: CareerExporter;
-  json: CareerExporter;
-}
-
 interface CareerAppDependencies {
   ingestion: CareerIngestionService;
   renderer: TimelineRenderer;
   session: CareerSession;
-  exporters: Exporters;
   downloads: DownloadService;
 }
 
@@ -31,42 +31,71 @@ function isElement(value: EventTarget | null): value is Element {
   return value instanceof Element;
 }
 
-function safeImportError(error: unknown): string {
+function safeImportError(error: unknown, locale: TimelineState["locale"]): string {
   if (
     typeof error === "object" &&
     error !== null &&
     "name" in error &&
     error.name === "PasswordException"
   ) {
-    return "Password-protected PDFs are not supported; export an unprotected career-history PDF";
+    return t(locale, "error.password");
   }
   if (error instanceof Error) {
-    const safePatterns = [
-      /^The selected file/,
-      /^The selected PDF is too large/,
-      /^The selected PDF has too many pages/,
-      /^The selected PDF has no readable pages/,
-      /^No readable English/,
-      /^PDF page /,
-      /^Some dated fields/,
-      /^The PDF contains/,
-      /^Conflicting annual statuses/,
-      /^Invalid calendar date/,
-      /^Invalid source/,
-      /^Reversed source/
-    ];
-    if (safePatterns.some((pattern) => pattern.test(error.message))) {
-      return error.message;
+    if (/^The selected file is empty/.test(error.message)) {
+      return t(locale, "error.empty");
+    }
+    if (/does not contain a PDF header/.test(error.message)) {
+      return t(locale, "error.header");
+    }
+    const size = /too large.*?(\d+)\s*MB/i.exec(error.message);
+    if (size) {
+      return t(locale, "error.tooLarge", { megabytes: size[1] ?? 25 });
+    }
+    const pages = /too many pages.*?(\d+)\s*pages/i.exec(error.message);
+    if (pages) {
+      return t(locale, "error.tooManyPages", { pages: pages[1] ?? 100 });
+    }
+    if (/No supported .*mycareer\.be layout/i.test(error.message)) {
+      return t(locale, "error.unsupportedLanguage");
     }
   }
-  return "The selected file could not be validated as a supported English mycareer.be career-history PDF";
+  return t(locale, "error.unknown");
+}
+
+function importErrorCode(error: unknown): string {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    error.name === "PasswordException"
+  ) {
+    return "password";
+  }
+  if (!(error instanceof Error)) return "content";
+  const coded = /\[(row-[a-z-]+|table-[a-z-]+)\]/.exec(error.message);
+  if (coded?.[1]) return coded[1];
+  if ("diagnosticCode" in error && typeof error.diagnosticCode === "string") {
+    return error.diagnosticCode;
+  }
+  if (/empty/.test(error.message)) return "empty";
+  if (/PDF header/.test(error.message)) return "header";
+  if (/too large/.test(error.message)) return "size";
+  if (/too many pages/.test(error.message)) return "pages";
+  if (/layout was detected/.test(error.message)) return "language";
+  if (/unsupported career table/.test(error.message)) return "table";
+  if (/unsupported career table labels/.test(error.message)) return "columns";
+  if (/unsupported table columns/.test(error.message)) return "columns";
+  if (/dated fields could not be mapped/.test(error.message)) return "dates";
+  if (/missing or unrecognised/.test(error.message)) return "row";
+  if (/different career-owner/.test(error.message)) return "owner";
+  if (/Conflicting annual statuses/.test(error.message)) return "status";
+  return "content";
 }
 
 export class CareerApp {
   private readonly ingestion: CareerIngestionService;
   private readonly renderer: TimelineRenderer;
   private readonly session: CareerSession;
-  private readonly exporters: Exporters;
   private readonly downloads: DownloadService;
   private readonly viewport = byId<HTMLDivElement>("timeline-viewport");
   private readonly inspector = byId<HTMLElement>("record-inspector");
@@ -81,38 +110,59 @@ export class CareerApp {
     this.ingestion = dependencies.ingestion;
     this.renderer = dependencies.renderer;
     this.session = dependencies.session;
-    this.exporters = dependencies.exporters;
     this.downloads = dependencies.downloads;
     const initial = this.session.resetToDemo();
     this.state = createTimelineState(initial);
   }
 
   start(): void {
+    applyStaticTranslations(this.state.locale);
+    byId<HTMLSelectElement>("app-language").value = this.state.locale;
     this.bindEvents();
     this.load(this.session.model, false);
     document.documentElement.dataset.timelineReady = "true";
   }
 
   private load(model: CareerModel, imported: boolean): void {
+    const locale = this.state?.locale ?? DEFAULT_UI_LOCALE;
     this.session.clear();
     this.renderer.clear();
     this.session.replace(model);
-    this.state = createTimelineState(model);
+    this.state = createTimelineState(model, locale);
     this.renderer.setModel(model, this.state);
     this.renderer.updateZoomControls(this.state);
     this.renderer.scrollToYear(this.state.year, this.state, "auto");
     byId("import-status").textContent = imported
-      ? `Imported ${model.source.filename}: ${
-          model.getStats().sourceRows
-        } detail rows and ${
-          model.getStats().statusYears
-        } year summaries. The PDF stays on this device.`
-      : "All names, employers, dates, and personal history in this example are fictional.";
+      ? t(locale, "import.success", {
+          filename: model.source.filename,
+          rows: model.getStats().sourceRows,
+          summaries: model.getStats().statusYears
+        })
+      : t(locale, "app.demoStatus");
   }
 
   private bindEvents(): void {
     window.addEventListener("error", () => this.reportAppError());
     window.addEventListener("unhandledrejection", () => this.reportAppError());
+    byId<HTMLSelectElement>("app-language").addEventListener(
+      "change",
+      async (event) => {
+        const locale = (event.currentTarget as HTMLSelectElement).value;
+        if (!isUiLocale(locale)) return;
+        await loadMessageCatalog(locale);
+        this.state.locale = locale;
+        this.renderer.renderLocale(this.state);
+        this.renderer.updateZoomControls(this.state);
+        byId("import-status").textContent = this.session.model.source.isDemo
+          ? t(locale, "app.demoStatus")
+          : t(locale, "import.success", {
+              filename: this.session.model.source.filename,
+              rows: this.session.model.getStats().sourceRows,
+              summaries: this.session.model.getStats().statusYears
+            });
+        byId<HTMLSelectElement>("app-language").value = locale;
+      }
+    );
 
     byId<HTMLInputElement>("timeline-search").addEventListener("input", (event) => {
       this.state.query = (event.currentTarget as HTMLInputElement).value;
@@ -217,17 +267,21 @@ export class CareerApp {
       if (this.drag && !this.drag.active) this.endDrag(event);
     });
 
-    byId("export-csv").addEventListener("click", () =>
-      this.exportWith(this.exporters.csv, false)
+    byId("export-csv").addEventListener(
+      "click",
+      () => void this.exportWith("csv", false)
     );
-    byId("export-json").addEventListener("click", () =>
-      this.exportWith(this.exporters.json, false)
+    byId("export-json").addEventListener(
+      "click",
+      () => void this.exportWith("json", false)
     );
-    byId("export-sensitive-csv").addEventListener("click", () =>
-      this.exportWith(this.exporters.csv, true)
+    byId("export-sensitive-csv").addEventListener(
+      "click",
+      () => void this.exportWith("csv", true)
     );
-    byId("export-sensitive-json").addEventListener("click", () =>
-      this.exportWith(this.exporters.json, true)
+    byId("export-sensitive-json").addEventListener(
+      "click",
+      () => void this.exportWith("json", true)
     );
     byId("print-view").addEventListener("click", () => {
       this.exportMenu.open = false;
@@ -252,21 +306,25 @@ export class CareerApp {
 
   private reportAppError(): void {
     const banner = byId("app-error");
-    banner.textContent =
-      "The timeline encountered an error. Reload the page after checking the local files.";
+    banner.textContent = t(this.state.locale, "appError");
     banner.hidden = false;
   }
 
-  private exportWith(exporter: CareerExporter, sensitive: boolean): void {
+  private async exportWith(format: "csv" | "json", sensitive: boolean): Promise<void> {
+    const exporter =
+      format === "csv"
+        ? new (await import("../exporters/csv-exporter")).CsvCareerExporter()
+        : new (await import("../exporters/json-exporter")).JsonCareerExporter();
     const artifact = exporter.export(this.session.model, {
-      includeSensitiveFinancialValues: sensitive
+      includeSensitiveFinancialValues: sensitive,
+      locale: this.state.locale
     });
     this.downloads.download(artifact);
     this.exportMenu.open = false;
   }
 
   private resetFilters(): void {
-    this.state = createTimelineState(this.session.model);
+    this.state = createTimelineState(this.session.model, this.state.locale);
     byId<HTMLInputElement>("timeline-search").value = "";
     this.renderer.renderFilters(this.state);
     this.renderer.updateZoomControls(this.state);
@@ -418,7 +476,15 @@ export class CareerApp {
 
     try {
       const model = await this.ingestion.import(file, (progress) => {
-        byId("import-status").textContent = progress.message;
+        byId("import-status").textContent =
+          progress.code === "page"
+            ? t(this.state.locale, "import.progressPage", {
+                current: progress.current,
+                total: progress.total
+              })
+            : progress.code === "validating"
+              ? t(this.state.locale, "import.progressValidating")
+              : t(this.state.locale, "import.progressReading");
         const progressElement = byId<HTMLProgressElement>("pdf-progress");
         if (progress.total) {
           progressElement.max = progress.total;
@@ -429,12 +495,13 @@ export class CareerApp {
       });
       this.load(model, true);
     } catch (error) {
-      const message = safeImportError(error);
-      byId("import-error").textContent =
-        `Could not import this PDF: ${message}. Your current timeline is unchanged.`;
+      const message = safeImportError(error, this.state.locale);
+      byId("import-error").dataset.code = importErrorCode(error);
+      byId("import-error").textContent = t(this.state.locale, "import.error", {
+        message
+      });
       byId("import-error").hidden = false;
-      byId("import-status").textContent =
-        "Import failed. Select a readable English mycareer.be career-history PDF.";
+      byId("import-status").textContent = t(this.state.locale, "import.failed");
     } finally {
       this.upload.value = "";
       this.upload.disabled = false;

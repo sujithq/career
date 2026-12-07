@@ -20,6 +20,9 @@ const deployable = [
   "favicon.ico",
   "favicon.svg",
   "site.webmanifest",
+  "site.nl-BE.webmanifest",
+  "site.fr-BE.webmanifest",
+  "site.de-BE.webmanifest",
   "robots.txt",
   "sitemap.xml",
   ".well-known/security.txt",
@@ -151,6 +154,15 @@ for (const icon of manifest.icons) {
     throw new Error(`Invalid manifest icon declaration: ${icon.src}`);
   }
   await exists(icon.src.slice(1));
+}
+
+for (const locale of ["nl-BE", "fr-BE", "de-BE"]) {
+  const localizedManifest = JSON.parse(
+    await readFile(path.join(dist, `site.${locale}.webmanifest`), "utf8")
+  );
+  if (localizedManifest.lang !== locale || localizedManifest.icons.length !== 3) {
+    throw new Error(`Invalid localized manifest: ${locale}`);
+  }
 }
 
 try {

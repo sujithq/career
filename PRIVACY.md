@@ -12,7 +12,8 @@ telemetry, database, cookie use, or application network endpoint.
    row extraction or model replacement.
 3. The parser creates an in-memory model for the current page session. It
    retains the source filename and wording needed to explain the displayed
-   source.
+   source. The PDF source language and interface language are independent; the
+   selected interface locale is not persisted.
 4. Reset, a page reload, or a later successful import drops the prior imported
    model from the session and renderer. The PDF reader destroys its PDF.js task
    after extraction.
@@ -36,8 +37,9 @@ PDF are retained only in the active model so they can be displayed when asked.
 They are hidden from the inspector and excluded from ordinary exports by
 default. Selecting **Reveal values** is an explicit current-session action.
 
-Privacy-safe CSV and JSON files contain labels and `[REDACTED]` placeholders.
-The separately labelled **Sensitive** exports contain original amounts only
+Privacy-safe CSV and JSON files contain labels and an explicit redaction
+placeholder localized to the selected interface language. The separately
+labelled **Sensitive** exports include localized financial formatting only
 after that download action is selected. These exports are generated through
 the browser's local download mechanism, not uploaded by Career Atlas.
 
@@ -51,6 +53,7 @@ them according to the device's policies when no longer needed.
 ## Tests and fixtures
 
 Automated tests use generated, fictional page text. The synthetic PDF fixtures
+cover standard and financial layouts in Dutch, French, German, and English and
 are version-controlled as redacted extraction data, not real PDFs. Browser
 tests generate PDF bytes in memory and verify that imports do not create
 external requests, browser storage, or a server-side upload. A build-time

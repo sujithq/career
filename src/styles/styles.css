@@ -75,6 +75,17 @@ a {
 [hidden] {
   display: none !important;
 }
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
 .icon-definitions {
   position: absolute;
   width: 0;
@@ -159,6 +170,15 @@ a {
   display: flex;
   align-items: center;
   gap: 26px;
+}
+.language-switcher select {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: #3f4652;
+  padding: 7px 28px 7px 9px;
+  font-size: 11px;
 }
 .private-badge {
   display: flex;
@@ -301,7 +321,7 @@ h1 {
   line-height: 1.14;
   margin: 18px 0 17px;
 }
-h1 span {
+h1 .hero-accent {
   color: var(--accent);
 }
 .hero-description {
@@ -937,6 +957,8 @@ h1 span {
 .year-column {
   flex: 0 0 var(--year-width);
   width: var(--year-width);
+  contain-intrinsic-size: 340px 600px;
+  content-visibility: auto;
   border-right: 1px solid #e9ebf1;
   position: relative;
   padding: 0 16px 25px;
@@ -2305,6 +2327,8 @@ h1 span {
   }
   .year-column {
     width: auto;
+    contain-intrinsic-size: none;
+    content-visibility: visible;
     background: none !important;
     padding: 0 0 18px;
     border: 0;

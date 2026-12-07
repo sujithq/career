@@ -39,6 +39,12 @@ await copyFile(
   path.join(source, "site.webmanifest"),
   path.join(output, "site.webmanifest")
 );
+for (const locale of ["nl-BE", "fr-BE", "de-BE"]) {
+  await copyFile(
+    path.join(source, `site.${locale}.webmanifest`),
+    path.join(output, `site.${locale}.webmanifest`)
+  );
+}
 
 const pngFrames = await Promise.all(
   [16, 32, 48, 64].map((size) =>

@@ -66,7 +66,8 @@ audit:dependencies` remains available for an operator-run full-tree audit.
 
 ## Supported test evidence
 
-`npm run check` is the repository's release gate. It includes the two supported
-English PDF layouts, parser fidelity and rejection cases, model and export
-privacy behavior, generated-PDF browser imports, sensitive reveal/export/reset
-behavior, and the no-storage/no-external-request boundary.
+`npm run check` is the repository's release gate. It includes standard and
+salary/premium layouts for Dutch, French, German, and English sources, parser
+fidelity and rejection cases, independent UI localization, model and export
+privacy behavior, generated-PDF browser imports, sensitive
+reveal/export/reset behavior, and the no-storage/no-external-request boundary.
