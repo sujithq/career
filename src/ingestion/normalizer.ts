@@ -12,6 +12,7 @@ export function normalizeCareerDataset(dataset: CareerDataset): CareerDataset {
       person: cleanText(dataset.source.person),
       filename: cleanText(dataset.source.filename),
       publisher: cleanText(dataset.source.publisher),
+      language: dataset.source.language,
       notes: (dataset.source.notes ?? []).map(cleanText)
     },
     years: dataset.years.map((year) => ({
@@ -23,10 +24,12 @@ export function normalizeCareerDataset(dataset: CareerDataset): CareerDataset {
       ...record,
       employer: record.employer === null ? null : cleanText(record.employer),
       description: cleanText(record.description),
+      descriptionKeys: record.descriptionKeys ? [...record.descriptionKeys] : undefined,
       workTime: record.workTime === null ? null : cleanText(record.workTime),
       periodLabel: record.periodLabel === null ? null : cleanText(record.periodLabel),
       notes: record.notes.map(cleanText),
       financialDetails: record.financialDetails?.map((detail) => ({
+        key: detail.key,
         label: cleanText(detail.label),
         amount: cleanText(detail.amount)
       }))

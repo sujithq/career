@@ -1,7 +1,7 @@
 # Career Atlas
 
-A private, browser-local horizontal timeline viewer for readable English
-mycareer.be career-history PDFs.
+A private, browser-local horizontal timeline viewer for readable Dutch, French,
+German, and English mycareer.be career-history PDFs.
 
 ## Open and import
 
@@ -22,18 +22,23 @@ with a locally bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader.
 Files are limited to 25 MB and 100 pages; oversized inputs are rejected before
 the full file is read and page-heavy documents are rejected before row
 extraction.
-Supported English mycareer.be exports are detected by document headers:
+The interface language can be selected independently from the PDF language.
+Career Atlas supports English, Dutch, French, and German UI with localized
+dates, numbers, currency formatting, exports, metadata, and install manifests.
+The preference stays in the current page session and is not stored.
+
+Supported mycareer.be exports in all four source languages are detected by
+document headers:
 
 - the standard layout without monetary columns; and
-- the salary/premium layout with `SALARY`, `PREMIUM`, and `EARLY HOLIDAY PAY`
-  columns.
+- the salary/premium layout with salary, premium, benefits-in-kind, and
+  early-holiday-pay columns.
 
 The importer preserves employers, dates, work-time wording, counted days,
 leave, annual status, page references, financial labels, and supplied financial
-amounts in the current in-memory model. Invalid, scanned, password-protected,
-non-English, or unsupported PDFs produce an explicit error and leave the
-current timeline unchanged. **Reset to fictional demo** discards the imported
-model and all imported display state.
+amounts in the current in-memory model. Invalid, scanned, password-protected, unsupported-language, or unsupported PDFs
+produce an explicit error and leave the current timeline unchanged. **Reset to
+fictional demo** discards the imported model and imported display state.
 
 The PDF and extracted model are not uploaded, sent to analytics, or stored in
 browser storage. Reloading also restores the fictional demo. See
@@ -50,16 +55,17 @@ when returning to the demo.
 CSV and JSON exports retain all source rows and annual summaries, regardless of
 timeline filters:
 
-- **Privacy-safe CSV/JSON** replaces every supplied financial amount with
-  `[REDACTED]`.
+- **Privacy-safe CSV/JSON** replaces every supplied financial amount with the
+  selected locale's explicit redaction placeholder.
 - **Sensitive CSV/JSON** includes the financial values only after the user
   chooses the separately labelled sensitive export action.
 
 Files are generated locally with browser download APIs. Downloads are not
 uploaded by Career Atlas, but sensitive files remain on the device according
 to browser and operating-system settings. Formula-like CSV text is prefixed
-with an apostrophe for spreadsheet safety. JSON retains the selected export's
-exact source values.
+with an apostrophe for spreadsheet safety. Exports localize canonical labels,
+dates, and amounts for the selected UI locale while retaining source wording in
+explicit source fields.
 
 ## Explore
 
@@ -94,12 +100,14 @@ working-week calendar, or unemployment.
 
 ## Source fidelity
 
-The importer recognises English annual-status blocks and FROM/TO or
-BETWEEN/AND tables for activity, student work, inactivity/other, and
-additional financial information. It uses PDF text positions to keep wrapped
-fields and columns together. Every dated field must map to a supported row;
-unrecognised dated text, missing fields, unexpected columns, and invalid
-dates/counts stop the import rather than dropping data.
+The importer recognises language-specific annual-status blocks and interval or
+counted-day tables for activity, student work, inactivity/other, and additional
+financial information. It normalizes known source terms to canonical semantic
+keys while retaining original wording. It uses PDF text positions to keep
+wrapped fields and columns together across localized page markers and repeated
+page chrome. Every dated field must map to a supported row; unrecognised dated
+text, missing fields, unexpected columns, and invalid dates/counts stop the
+import rather than dropping data.
 
 Solid bands represent supplied intervals. Hatched bands represent reporting
 windows, not activity on every day in the window. Inclusive calendar-day
@@ -116,11 +124,14 @@ source is separated by responsibility:
 - `src/domain`: validated career model, date calculations, and fictional demo.
 - `src/ingestion`: PDF reading, header-based format detection, positional
   parsers, normalization, and ingestion orchestration.
+- `src/i18n`: complete UI translation catalogs, locale formatting, localized
+  metadata, and manifest selection.
 - `src/exporters`: privacy-safe CSV/JSON generation and local download.
 - `src/ui`: session state, rendering, controls, and import/export orchestration.
 - `src/styles`: application styling.
 - `assets/brand`: vector masters for the Career Atlas web icon and social card.
-- `tests/fixtures`: synthetic, redacted page fixtures for both supported layouts.
+- `tests/fixtures`: synthetic, redacted page fixtures for both layouts in all
+  four source languages.
 
 PDF bytes and extracted model references stay in the active browser session.
 PDF.js reads text only; JavaScript evaluation and external services are not used.
@@ -134,6 +145,11 @@ non-GET requests and never receives or caches the selected PDF, imported model,
 financial values, or exports. Set `CAREER_ATLAS_DISABLE_SW=1` during a build to
 generate an unregistering kill-switch worker that removes static Career Atlas
 caches.
+
+Translation catalogs and exporters are code-split. The default English catalog
+loads with the application; Dutch, French, German, CSV, and JSON chunks load
+only when selected. The artifact gate measures the complete startup graph while
+preserving the lazy chunks as separate local files.
 
 ## Develop and validate
 
@@ -180,7 +196,9 @@ source masters live in `assets/brand`; `npm run assets:web` uses
 - 180-pixel Apple touch icon;
 - 192- and 512-pixel standard app icons plus a safe-zone 512-pixel maskable icon;
 - 1200 × 630 Open Graph/social preview; and
-- `site.webmanifest` for the installable web app identity.
+- localized `site.webmanifest`, `site.nl-BE.webmanifest`,
+  `site.fr-BE.webmanifest`, and `site.de-BE.webmanifest` files for the
+  installable web app identity.
 
 Vite copies only deployable files from `public/` into `dist`; the vector masters
 and generation scripts are not published. Run `npm run assets:web` after editing

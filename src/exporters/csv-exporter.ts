@@ -1,5 +1,14 @@
 import type { CareerModel } from "../domain/career-model";
-import { CATEGORY_INFO } from "../domain/types";
+import {
+  categoryLabel,
+  DEFAULT_UI_LOCALE,
+  descriptionsLabel,
+  formatDate,
+  periodLabel,
+  statusLabel,
+  t,
+  workTimeLabel
+} from "../i18n/i18n";
 import { financialDetailText } from "./financial-redaction";
 import type { CareerExporter, ExportArtifact, ExportOptions } from "./types";
 
@@ -11,52 +20,51 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-function sourceDate(iso: string): string {
-  return iso.split("-").reverse().join("/");
-}
-
 export class CsvCareerExporter implements CareerExporter {
   export(model: CareerModel, options: ExportOptions = {}): ExportArtifact {
     const includeSensitiveFinancialValues =
       options.includeSensitiveFinancialValues === true;
+    const locale = options.locale ?? DEFAULT_UI_LOCALE;
     const header = [
-      "Row type",
-      "Year",
-      "Status",
-      "Category",
-      "Employer (source wording)",
-      "Description (source wording)",
-      "From / Between",
-      "To / And",
-      "Source-reported days",
-      "Work time (source wording)",
-      "Date precision",
-      "Period label (source wording)",
-      "PDF page",
-      "Source row ID",
-      "Annual inactivity / other",
-      "Financial fields",
-      "Notes"
+      t(locale, "export.rowType"),
+      t(locale, "export.year"),
+      t(locale, "export.status"),
+      t(locale, "export.category"),
+      t(locale, "export.employer"),
+      t(locale, "export.description"),
+      t(locale, "export.from"),
+      t(locale, "export.to"),
+      t(locale, "export.reportedDays"),
+      t(locale, "export.workTime"),
+      t(locale, "export.precision"),
+      t(locale, "export.periodLabel"),
+      t(locale, "export.page"),
+      t(locale, "export.rowId"),
+      t(locale, "export.flags"),
+      t(locale, "export.financial"),
+      t(locale, "export.notes")
     ];
     const rows: unknown[][] = [];
 
     for (const summary of model.years) {
       rows.push([
-        "Annual summary",
+        t(locale, "export.annualSummary"),
         summary.year,
-        summary.status,
-        "Year summary",
+        statusLabel(summary.statusKey ?? "unknown", locale),
+        t(locale, "export.yearSummary"),
         "",
-        "Annual status",
-        "",
-        "",
+        t(locale, "export.annualStatus"),
         "",
         "",
-        "Year only",
+        "",
+        "",
+        t(locale, "export.yearOnly"),
         "",
         summary.page,
         `summary-${summary.year}`,
-        summary.flags.join(" | "),
+        (summary.flagKeys ?? [])
+          .map((keys) => descriptionsLabel(keys, locale))
+          .join(" | "),
         "",
         ""
       ]);
@@ -64,25 +72,39 @@ export class CsvCareerExporter implements CareerExporter {
         (candidate) => candidate.year === summary.year
       )) {
         rows.push([
-          "Detail",
+          t(locale, "export.detail"),
           record.year,
-          summary.status,
-          CATEGORY_INFO[record.category].label,
+          statusLabel(summary.statusKey ?? "unknown", locale),
+          categoryLabel(record.category, locale),
           record.employer,
-          record.description,
-          sourceDate(record.from),
-          sourceDate(record.to),
+          descriptionsLabel(record.descriptionKeys, locale),
+          formatDate(record.from, locale),
+          formatDate(record.to, locale),
           record.reportedDays,
-          record.workTime,
+          workTimeLabel(record.workTimeKey, record.workTimeRatio, locale),
           record.precision === "counted"
-            ? "BETWEEN / AND: reporting window"
-            : "FROM / TO: interval",
-          record.periodLabel,
+            ? t(locale, "export.countedPrecision")
+            : t(locale, "export.intervalPrecision"),
+          periodLabel(record.periodLabelKey, locale),
           record.page,
           record.id,
           "",
-          financialDetailText(record.financialDetails, includeSensitiveFinancialValues),
-          record.notes.join(" | ")
+          financialDetailText(
+            record.financialDetails,
+            includeSensitiveFinancialValues,
+            locale,
+            model.source.language
+          ),
+          record.notes
+            .map((note) =>
+              t(
+                locale,
+                note.includes("Financial values")
+                  ? "note.financialValues"
+                  : "note.noFinancialValues"
+              )
+            )
+            .join(" | ")
         ]);
       }
     }

@@ -129,8 +129,10 @@
     <div id="app-error" class="app-error" role="alert" hidden></div>
     <noscript
       ><div class="app-error">
-        Enable JavaScript to explore the career timeline. All data and scripts are
-        local; no internet connection is needed.
+        <span data-i18n="noScript">
+          Enable JavaScript to explore the career timeline. All data and scripts are
+          local; no internet connection is needed.
+        </span>
       </div></noscript
     >
 
@@ -140,42 +142,70 @@
         career<span class="brand-light">atlas</span><span class="brand-period">.</span>
       </a>
       <div class="header-actions">
+        <label class="language-switcher">
+          <span class="visually-hidden" data-i18n="app.language"
+            >Interface language</span
+          >
+          <select id="app-language" data-i18n-aria-label="app.language">
+            <option value="en-GB">English</option>
+            <option value="nl-BE">Nederlands</option>
+            <option value="fr-BE">Français</option>
+            <option value="de-BE">Deutsch</option>
+          </select>
+        </label>
         <span class="private-badge"
-          ><svg class="icon"><use href="#i-lock" /></svg> Private &amp; local</span
+          ><svg class="icon"><use href="#i-lock" /></svg
+          ><span data-i18n="app.privateLocal">Private &amp; local</span></span
         >
         <details class="export-menu" id="export-menu">
           <summary class="button button-dark">
-            <svg class="icon"><use href="#i-download" /></svg> Export
+            <svg class="icon"><use href="#i-download" /></svg>
+            <span data-i18n="app.export">Export</span>
             <span class="dropdown-caret" aria-hidden="true"></span>
           </summary>
           <div class="export-options">
-            <span class="menu-caption">PRIVACY-SAFE EXPORTS</span>
+            <span class="menu-caption" data-i18n="app.privacySafeExports"
+              >PRIVACY-SAFE EXPORTS</span
+            >
             <button id="export-csv">
-              <svg class="icon"><use href="#i-document" /></svg> Download CSV
+              <svg class="icon"><use href="#i-document" /></svg>
+              <span data-i18n="app.downloadCsv">Download CSV</span>
               <small id="export-csv-note"
                 >All source rows + annual summaries; amounts redacted</small
               >
             </button>
             <button id="export-json">
-              <svg class="icon"><use href="#i-download" /></svg> Download JSON
-              <small>Original rows + source notes; amounts redacted</small>
+              <svg class="icon"><use href="#i-download" /></svg>
+              <span data-i18n="app.downloadJson">Download JSON</span>
+              <small data-i18n="app.safeJsonNote"
+                >Original rows + source notes; amounts redacted</small
+              >
             </button>
             <hr />
-            <span class="menu-caption sensitive-caption"
+            <span
+              class="menu-caption sensitive-caption"
+              data-i18n="app.sensitiveFinancialValues"
               >SENSITIVE FINANCIAL VALUES</span
             >
             <button id="export-sensitive-csv">
-              <svg class="icon"><use href="#i-warning" /></svg> Sensitive CSV
-              <small>Explicitly includes financial values</small>
+              <svg class="icon"><use href="#i-warning" /></svg>
+              <span data-i18n="app.sensitiveCsv">Sensitive CSV</span>
+              <small data-i18n="app.sensitiveNote"
+                >Explicitly includes financial values</small
+              >
             </button>
             <button id="export-sensitive-json">
-              <svg class="icon"><use href="#i-warning" /></svg> Sensitive JSON
-              <small>Explicitly includes financial values</small>
+              <svg class="icon"><use href="#i-warning" /></svg>
+              <span data-i18n="app.sensitiveJson">Sensitive JSON</span>
+              <small data-i18n="app.sensitiveNote"
+                >Explicitly includes financial values</small
+              >
             </button>
             <hr />
             <button id="print-view">
-              <svg class="icon"><use href="#i-print" /></svg> Print visible records
-              <small>Current filters apply</small>
+              <svg class="icon"><use href="#i-print" /></svg>
+              <span data-i18n="app.printVisible">Print visible records</span>
+              <small data-i18n="app.currentFiltersApply">Current filters apply</small>
             </button>
           </div>
         </details>
@@ -188,12 +218,22 @@
           <div class="eyebrow">
             <span class="tiny-line"></span>
             <span id="owner-name">FICTIONAL EXAMPLE</span>
-            <span class="eyebrow-separator">/</span> CAREER HISTORY
+            <span class="eyebrow-separator">/</span>
+            <span data-i18n="app.careerHistory">CAREER HISTORY</span>
           </div>
-          <h1 id="page-title">Your career,<br /><span>in perspective.</span></h1>
+          <h1 id="page-title">
+            <span data-i18n="app.heroLine1">Your career,</span><br /><span
+              class="hero-accent"
+              data-i18n="app.heroLine2"
+              >in perspective.</span
+            >
+          </h1>
           <p class="hero-description">
-            Explore source-reported activity, leave, and annual status.<br />Every
-            recorded chapter, in one continuous view.
+            <span data-i18n="app.heroDescription1"
+              >Explore source-reported activity, leave, and annual status.</span
+            ><br /><span data-i18n="app.heroDescription2"
+              >Every recorded chapter, in one continuous view.</span
+            >
           </p>
         </div>
         <div class="hero-meta">
@@ -206,9 +246,13 @@
             <span id="source-label">Fictional example - no personal data</span>
           </div>
           <div class="source-subtext">
-            <span id="source-page-count">Source pages</span>
-            <span aria-hidden="true">&middot;</span> Exact source dates
-            <span aria-hidden="true">&middot;</span> No inferred roles
+            <span id="source-page-count" data-i18n="app.sourcePages">Source pages</span>
+            <span aria-hidden="true">&middot;</span>
+            <span data-i18n="app.exactDates">Exact source dates</span>
+            <span aria-hidden="true">&middot;</span>
+            <span data-i18n="app.noInferredRoles">No inferred roles</span>
+            <span aria-hidden="true">&middot;</span>
+            <span id="source-language-label">English</span>
           </div>
         </div>
       </section>
@@ -221,22 +265,26 @@
       >
         <div>
           <span class="source-mode" id="source-mode">FICTIONAL DEMO</span>
-          <h2 id="import-heading">Make this timeline yours.</h2>
-          <p>
+          <h2 id="import-heading" data-i18n="app.makeTimelineYours">
+            Make this timeline yours.
+          </h2>
+          <p data-i18n="app.importDescription">
             Import a readable English mycareer.be career-history PDF. Processing stays
             in your browser; nothing is uploaded to a server.
           </p>
         </div>
         <div class="import-actions">
           <label class="button button-dark pdf-picker"
-            ><svg class="icon"><use href="#i-document" /></svg> Import career PDF<input
+            ><svg class="icon"><use href="#i-document" /></svg
+            ><span data-i18n="app.importPdf">Import career PDF</span
+            ><input
               id="pdf-upload"
               type="file"
               accept=".pdf,application/pdf"
-              aria-label="Import career PDF"
+              data-i18n-aria-label="app.importPdf"
           /></label>
           <button id="load-demo" class="small-button" type="button">
-            Reset to fictional demo
+            <span data-i18n="app.resetDemo">Reset to fictional demo</span>
           </button>
         </div>
         <p id="import-status" class="import-status" role="status" aria-live="polite">
@@ -244,14 +292,18 @@
           fictional.
         </p>
         <div id="import-progress" class="import-progress" hidden>
-          <progress id="pdf-progress" aria-label="PDF import progress"></progress>
+          <progress
+            id="pdf-progress"
+            data-i18n-aria-label="app.importProgress"
+            aria-label="PDF import progress"
+          ></progress>
         </div>
         <p id="import-error" class="import-error" role="alert" hidden></p>
       </section>
 
       <section
         class="stats-grid"
-        aria-label="Career source overview"
+        data-i18n-aria-label="app.sourceOverview"
         aria-describedby="stats-explainer"
       >
         <article class="stat-card">
@@ -260,8 +312,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-years">-</div>
-            <h2>Calendar years</h2>
-            <p id="calendar-years-note">Reported year range; not tenure</p>
+            <h2 data-i18n="stat.calendarYears">Calendar years</h2>
+            <p id="calendar-years-note" data-i18n="stat.calendarYears.note">
+              Reported year range; not tenure
+            </p>
           </div>
         </article>
         <article class="stat-card">
@@ -270,8 +324,8 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-employers">-</div>
-            <h2>Named employers</h2>
-            <p>From detailed source entries</p>
+            <h2 data-i18n="stat.employers">Named employers</h2>
+            <p data-i18n="stat.employers.note">From detailed source entries</p>
           </div>
         </article>
         <article class="stat-card">
@@ -280,8 +334,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-records">-</div>
-            <h2>Detailed source rows</h2>
-            <p id="unique-record-note">Repeated rows are preserved</p>
+            <h2 data-i18n="stat.records">Detailed source rows</h2>
+            <p id="unique-record-note" data-i18n="stat.records.note">
+              Repeated rows are preserved
+            </p>
           </div>
         </article>
         <article class="stat-card">
@@ -290,8 +346,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-status">-</div>
-            <h2>Reported years</h2>
-            <p id="status-years-note">Annual summaries as reported</p>
+            <h2 data-i18n="stat.reportedYears">Reported years</h2>
+            <p id="status-years-note" data-i18n="stat.reportedYears.note">
+              Annual summaries as reported
+            </p>
           </div>
         </article>
         <article class="stat-card" data-category="employment">
@@ -300,8 +358,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-activity-reported">-</div>
-            <h2>Reported activity days</h2>
-            <p id="activity-reported-note">Day counts supplied in reporting windows</p>
+            <h2 data-i18n="stat.activityReported">Reported activity days</h2>
+            <p id="activity-reported-note" data-i18n="stat.activityReported.note">
+              Day counts supplied in reporting windows
+            </p>
           </div>
         </article>
         <article class="stat-card" data-category="leave">
@@ -310,8 +370,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-leave-reported">-</div>
-            <h2>Reported leave days</h2>
-            <p id="leave-reported-note">All counted leave &amp; other entries</p>
+            <h2 data-i18n="stat.leaveReported">Reported leave days</h2>
+            <p id="leave-reported-note" data-i18n="stat.leaveReported.note">
+              All counted leave &amp; other entries
+            </p>
           </div>
         </article>
         <article class="stat-card" data-category="employment">
@@ -320,8 +382,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-activity-calendar">-</div>
-            <h2>Activity calendar days</h2>
-            <p id="activity-calendar-note">Calculated coverage of supplied intervals</p>
+            <h2 data-i18n="stat.activityCalendar">Activity calendar days</h2>
+            <p id="activity-calendar-note" data-i18n="stat.activityCalendar.note">
+              Calculated coverage of supplied intervals
+            </p>
           </div>
         </article>
         <article class="stat-card" data-category="leave">
@@ -330,8 +394,8 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-leave-calendar">-</div>
-            <h2>Leave calendar days</h2>
-            <p id="leave-calendar-note">
+            <h2 data-i18n="stat.leaveCalendar">Leave calendar days</h2>
+            <p id="leave-calendar-note" data-i18n="stat.leaveCalendar.note">
               Calculated coverage of all leave &amp; other intervals
             </p>
           </div>
@@ -342,8 +406,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-activity-years">-</div>
-            <h2>Years with activity</h2>
-            <p>Years with employment or student-work details</p>
+            <h2 data-i18n="stat.activityYears">Years with activity</h2>
+            <p data-i18n="stat.activityYears.note">
+              Years with employment or student-work details
+            </p>
           </div>
         </article>
         <article class="stat-card" data-category="leave">
@@ -352,8 +418,10 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-leave-types">-</div>
-            <h2>Detailed leave types</h2>
-            <p>Distinct source descriptions across all leave &amp; other rows</p>
+            <h2 data-i18n="stat.leaveTypes">Detailed leave types</h2>
+            <p data-i18n="stat.leaveTypes.note">
+              Distinct source descriptions across all leave &amp; other rows
+            </p>
           </div>
         </article>
         <article class="stat-card">
@@ -362,7 +430,7 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-overlap-days">-</div>
-            <h2>Calendar overlap days</h2>
+            <h2 data-i18n="stat.overlapDays">Calendar overlap days</h2>
             <p id="overlap-days-note">
               Dates shared by supplied activity and leave intervals
             </p>
@@ -374,13 +442,15 @@
           ></span>
           <div>
             <div class="stat-number" id="stat-undetailed-years">-</div>
-            <h2>Years without details</h2>
-            <p id="undetailed-years-note">Unlisted or annual-status-only years</p>
+            <h2 data-i18n="stat.undetailedYears">Years without details</h2>
+            <p id="undetailed-years-note" data-i18n="stat.undetailedYears.note">
+              Unlisted or annual-status-only years
+            </p>
           </div>
         </article>
         <p id="stats-explainer" class="stats-explainer">
           <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg
-          ><span
+          ><span data-i18n="stats.explainer"
             >Full extract, regardless of filters. Activity includes student work; leave
             includes all leave &amp; other entries. Calendar coverage includes weekends
             but excludes counted windows and undated annual flags. Reported counts stay
@@ -393,11 +463,16 @@
       <section class="timeline-section" aria-labelledby="timeline-heading">
         <div class="section-heading">
           <div>
-            <div class="eyebrow section-eyebrow">EXPLORE YOUR HISTORY</div>
-            <h2 id="timeline-heading">The complete timeline</h2>
+            <div class="eyebrow section-eyebrow" data-i18n="timeline.explore">
+              EXPLORE YOUR HISTORY
+            </div>
+            <h2 id="timeline-heading" data-i18n="timeline.heading">
+              The complete timeline
+            </h2>
           </div>
           <button class="text-button" id="open-guide">
-            <svg class="icon"><use href="#i-info" /></svg> How to read this
+            <svg class="icon"><use href="#i-info" /></svg>
+            <span data-i18n="timeline.howToRead">How to read this</span>
           </button>
         </div>
 
@@ -410,13 +485,14 @@
                 type="search"
                 autocomplete="off"
                 placeholder="Search an employer, year, or leave..."
-                aria-label="Search timeline"
+                data-i18n-placeholder="timeline.search"
+                data-i18n-aria-label="timeline.search"
               />
               <button
                 id="clear-search"
                 class="icon-button"
                 type="button"
-                aria-label="Clear search"
+                data-i18n-aria-label="timeline.clearSearch"
                 hidden
               >
                 <svg class="icon"><use href="#i-close" /></svg>
@@ -426,20 +502,23 @@
               class="category-filters"
               id="category-filters"
               role="group"
-              aria-label="Visible record categories"
+              data-i18n-aria-label="timeline.visibleCategories"
             ></div>
-            <button class="text-button reset-button" id="reset-filters">Reset</button>
+            <button class="text-button reset-button" id="reset-filters">
+              <span data-i18n="timeline.reset">Reset</span>
+            </button>
           </div>
 
           <div class="overview-wrap">
             <div class="overview-heading">
-              <span>THE WHOLE PICTURE</span><span>Click any year to jump</span>
+              <span data-i18n="timeline.wholePicture">THE WHOLE PICTURE</span
+              ><span data-i18n="timeline.clickYear">Click any year to jump</span>
             </div>
             <div
               class="overview"
               id="overview"
               role="group"
-              aria-label="Navigate the full career timeline"
+              data-i18n-aria-label="timeline.region"
             >
               <div id="overview-years" class="overview-years"></div>
               <div
@@ -452,11 +531,13 @@
 
           <div class="navigation-bar">
             <div class="time-navigation">
-              <button class="small-button" id="go-first">First year</button>
+              <button class="small-button" id="go-first">
+                <span data-i18n="timeline.firstYear">First year</span>
+              </button>
               <button
                 class="icon-button"
                 id="scroll-back"
-                aria-label="Scroll timeline left"
+                data-i18n-aria-label="timeline.scrollLeft"
               >
                 <svg class="icon flip"><use href="#i-chevron" /></svg>
               </button>
@@ -464,23 +545,37 @@
               <button
                 class="icon-button"
                 id="scroll-forward"
-                aria-label="Scroll timeline right"
+                data-i18n-aria-label="timeline.scrollRight"
               >
                 <svg class="icon"><use href="#i-chevron" /></svg>
               </button>
-              <button class="small-button" id="go-latest">Latest year</button>
+              <button class="small-button" id="go-latest">
+                <span data-i18n="timeline.latestYear">Latest year</span>
+              </button>
             </div>
             <div class="view-controls">
               <label class="jump-control"
-                >Jump to
-                <select id="jump-year" aria-label="Jump to year"></select
+                ><span data-i18n="timeline.jumpTo">Jump to</span>
+                <select id="jump-year" data-i18n-aria-label="timeline.jumpAria"></select
               ></label>
-              <div class="zoom-control" role="group" aria-label="Timeline zoom">
-                <button class="icon-button" id="zoom-out" aria-label="Zoom out">
+              <div
+                class="zoom-control"
+                role="group"
+                data-i18n-aria-label="timeline.zoom"
+              >
+                <button
+                  class="icon-button"
+                  id="zoom-out"
+                  data-i18n-aria-label="timeline.zoomOut"
+                >
                   <svg class="icon"><use href="#i-minus" /></svg>
                 </button>
                 <output id="zoom-value">100%</output>
-                <button class="icon-button" id="zoom-in" aria-label="Zoom in">
+                <button
+                  class="icon-button"
+                  id="zoom-in"
+                  data-i18n-aria-label="timeline.zoomIn"
+                >
                   <svg class="icon"><use href="#i-plus" /></svg>
                 </button>
               </div>
@@ -489,11 +584,13 @@
 
           <div id="no-results" class="no-results" role="status" hidden>
             <svg class="icon"><use href="#i-search" /></svg>
-            <span
+            <span data-i18n="timeline.noResults"
               >No source entries match these filters. The year axis stays
               complete.</span
             >
-            <button class="text-button" id="reset-empty">Reset filters</button>
+            <button class="text-button" id="reset-empty">
+              <span data-i18n="timeline.resetFilters">Reset filters</span>
+            </button>
           </div>
 
           <div class="timeline-workspace">
@@ -503,13 +600,13 @@
                 class="timeline-viewport"
                 tabindex="0"
                 role="region"
-                aria-label="Horizontally scrollable career timeline"
+                data-i18n-aria-label="timeline.region"
                 aria-describedby="timeline-help"
               >
                 <div id="timeline-track" class="timeline-track"></div>
               </div>
               <div class="timeline-bottom">
-                <span id="timeline-help"
+                <span id="timeline-help" data-i18n="timeline.help"
                   ><svg class="icon"><use href="#i-arrow" /></svg> Drag the background,
                   use Shift + scroll, or focus here and use arrow keys.</span
                 >
@@ -519,14 +616,14 @@
             <aside
               id="record-inspector"
               class="record-inspector"
-              aria-label="Selected record details"
+              data-i18n-aria-label="timeline.inspector"
               aria-live="polite"
             ></aside>
           </div>
         </div>
         <div class="interpretation-note">
           <svg class="icon"><use href="#i-info" /></svg>
-          <p>
+          <p data-i18n="timeline.interpretation">
             Solid bands show supplied date intervals.
             <span class="hatch-sample" aria-hidden="true"></span> Hatched bands show
             reporting windows with a day count, not continuous coverage. Annual status
@@ -539,17 +636,16 @@
         <div class="section-heading">
           <div>
             <h2 id="employer-heading">
-              The organizations along the way<span
-                class="heading-count"
-                id="employer-heading-count"
-                >-</span
-              >
+              <span data-i18n="employers.heading">The organizations along the way</span
+              ><span class="heading-count" id="employer-heading-count">-</span>
             </h2>
-            <p>
+            <p data-i18n="employers.description">
               Named in the detailed entries. Select an employer to explore its records.
             </p>
           </div>
-          <span class="subtle-label">SOURCE-REPORTED, NOT INFERRED</span>
+          <span class="subtle-label" data-i18n="employers.sourceReported"
+            >SOURCE-REPORTED, NOT INFERRED</span
+          >
         </div>
         <div class="employer-grid" id="employer-directory"></div>
       </section>
@@ -557,17 +653,19 @@
       <details class="reading-notes" id="reading-notes">
         <summary>
           <span
-            ><svg class="icon"><use href="#i-document" /></svg> A faithful view, not a
-            reconstructed CV.</span
+            ><svg class="icon"><use href="#i-document" /></svg
+            ><span data-i18n="notes.faithful"
+              >A faithful view, not a reconstructed CV.</span
+            ></span
           ><span class="notes-summary-end"
-            >Source notes &amp; limitations
+            ><span data-i18n="notes.limitations">Source notes &amp; limitations</span>
             <svg class="icon"><use href="#i-chevron" /></svg
           ></span>
         </summary>
         <div class="notes-content">
           <ol id="inline-notes"></ol>
           <p class="source-filename">
-            Source:
+            <span data-i18n="notes.source">Source:</span>
             <strong id="inline-source-filename">Attached career extract</strong>
             &middot; <span id="inline-source-pages">Source pages</span>
           </p>
@@ -577,7 +675,7 @@
 
     <footer class="app-footer">
       <span class="footer-brand">career atlas<span>.</span></span
-      ><span
+      ><span data-i18n="footer.privacy"
         >Your history stays here. No uploads, analytics, or external resources.</span
       ><span id="footer-range"></span>
     </footer>
@@ -588,33 +686,41 @@
       aria-labelledby="source-dialog-heading"
     >
       <div class="dialog-heading">
-        <span class="eyebrow">SOURCE &amp; INTERPRETATION</span
+        <span class="eyebrow" data-i18n="dialog.eyebrow"
+          >SOURCE &amp; INTERPRETATION</span
         ><button
           type="button"
           class="icon-button"
           data-close-guide
-          aria-label="Close source guide"
+          data-i18n-aria-label="dialog.close"
         >
           <svg class="icon"><use href="#i-close" /></svg>
         </button>
       </div>
-      <h2 id="source-dialog-heading">The detail matters.</h2>
+      <h2 id="source-dialog-heading" data-i18n="dialog.title">The detail matters.</h2>
       <p id="guide-description">
         This timeline separates supplied intervals, counted days within reporting
         windows, and annual status summaries.
       </p>
       <div class="guide-legend">
-        <span><i class="solid-sample"></i> Supplied date interval</span
-        ><span><i class="hatch-sample"></i> Reporting window</span
-        ><span><i class="summary-sample"></i> Year-level information</span>
+        <span
+          ><i class="solid-sample"></i
+          ><span data-i18n="dialog.interval">Supplied date interval</span></span
+        ><span
+          ><i class="hatch-sample"></i
+          ><span data-i18n="dialog.reportingWindow">Reporting window</span></span
+        ><span
+          ><i class="summary-sample"></i
+          ><span data-i18n="dialog.yearInfo">Year-level information</span></span
+        >
       </div>
       <ol id="dialog-notes"></ol>
       <div class="dialog-footer">
         <span
-          >Source:
+          ><span data-i18n="notes.source">Source:</span>
           <span id="dialog-source-filename">Attached career extract</span></span
         ><button type="button" class="button button-dark" data-close-guide>
-          Got it
+          <span data-i18n="dialog.gotIt">Got it</span>
         </button>
       </div>
     </dialog>

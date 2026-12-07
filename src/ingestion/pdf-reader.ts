@@ -11,6 +11,7 @@ export class BrowserPdfReader implements PdfReader {
     assertPdfSize(file.size);
     onProgress({
       message: "Reading the selected PDF",
+      code: "reading",
       current: 0,
       total: 0
     });
@@ -42,6 +43,7 @@ export class BrowserPdfReader implements PdfReader {
       for (let number = 1; number <= pdf.numPages; number++) {
         onProgress({
           message: `Reading PDF page ${number} of ${pdf.numPages}`,
+          code: "page",
           current: number,
           total: pdf.numPages
         });
@@ -71,6 +73,7 @@ export class BrowserPdfReader implements PdfReader {
       }
       onProgress({
         message: "Validating every career row",
+        code: "validating",
         current: pdf.numPages,
         total: pdf.numPages
       });

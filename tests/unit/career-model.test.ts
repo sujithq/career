@@ -176,7 +176,7 @@ describe("CareerModel", () => {
     input.records[0]!.reportedDays = null;
     const intervals = new CareerModel(input);
     expect(intervals.getOverlapNotes(intervals.records[1]!)[0]).toMatch(
-      /01 Feb 2018 - 14 Feb 2018/
+      /01 Feb 2018 . 14 Feb 2018/
     );
   });
 
@@ -386,13 +386,48 @@ describe("privacy-safe exporters", () => {
     expect(safeCsv).not.toContain("42000.00");
     expect(safeJson).toContain("SALARY");
     expect(safeJson).toContain("[REDACTED]");
-    expect(safeCsv).toContain("SALARY: [REDACTED]");
+    expect(safeCsv).toContain("Salary: [REDACTED]");
 
     expect(
       json.export(model, { includeSensitiveFinancialValues: true }).content
-    ).toContain("EUR 42000.00");
-    expect(csv.export(model, { includeSensitiveFinancialValues: true }).sensitive).toBe(
+    ).toContain("€42,000.00");
+    const sensitive = csv.export(model, {
+      includeSensitiveFinancialValues: true
+    });
+    expect(sensitive.sensitive).toBe(true);
+    expect(sensitive.content).toContain("€42,000.00");
+  });
+
+  it("exports localized terms and dates independently of source language", () => {
+    const model = new CareerModel(dataset());
+    const csv = new CsvCareerExporter().export(model, {
+      locale: "nl-BE"
+    }).content;
+    const json = JSON.parse(
+      new JsonCareerExporter().export(model, { locale: "fr-BE" }).content
+    ) as {
+      locale: string;
+      years: Array<{ status: string }>;
+      records: Array<{
+        category: string;
+        description: string;
+        fromDisplay: string;
+        workTime: string;
+      }>;
+    };
+
+    expect(csv).toContain("Tewerkstelling");
+    expect(csv).toContain("Activiteit");
+    expect(csv).toContain("Werknemer");
+    expect(json.locale).toBe("fr-BE");
+    expect(json.years[0]?.status).toBe("Salarié");
+    expect(json.records.some((record) => record.category === "Emploi")).toBe(true);
+    expect(json.records.some((record) => record.description === "Activité")).toBe(true);
+    expect(json.records.some((record) => record.fromDisplay.includes("2020"))).toBe(
       true
     );
+    expect(
+      json.records.some((record) => record.workTime === "Temps partiel 24/40h/semaine")
+    ).toBe(true);
   });
 });

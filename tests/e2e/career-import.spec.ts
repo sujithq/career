@@ -62,9 +62,9 @@ test("shows financial labels privately, reveals amounts explicitly, and clears t
   );
 
   const financialCard = page.locator('button.record-card[data-category="financial"]');
-  await expect(financialCard).toContainText("SALARY");
-  await expect(financialCard).toContainText("PREMIUM");
-  await expect(financialCard).toContainText("EARLY HOLIDAY PAY");
+  await expect(financialCard).toContainText("Salary");
+  await expect(financialCard).toContainText("Premium");
+  await expect(financialCard).toContainText("Early holiday pay");
   await financialCard.click();
   await expect(page.locator("#record-inspector")).toContainText(
     "Hidden by privacy default"
@@ -72,9 +72,9 @@ test("shows financial labels privately, reveals amounts explicitly, and clears t
   await expect(page.locator("body")).not.toContainText("EUR 32000.00");
 
   await page.locator("button[data-toggle-financial]").click();
-  await expect(page.locator("#record-inspector")).toContainText("EUR 32000.00");
-  await expect(page.locator("#record-inspector")).toContainText("EUR 1250.50");
-  await expect(page.locator("#record-inspector")).toContainText("EUR 300.00");
+  await expect(page.locator("#record-inspector")).toContainText("€32,000.00");
+  await expect(page.locator("#record-inspector")).toContainText("€1,250.50");
+  await expect(page.locator("#record-inspector")).toContainText("€300.00");
 
   await page.locator("#export-menu > summary").click();
   const safeDownload = page.waitForEvent("download");
@@ -97,7 +97,7 @@ test("shows financial labels privately, reveals amounts explicitly, and clears t
   for await (const chunk of sensitiveStream) {
     sensitiveChunks.push(Buffer.from(chunk));
   }
-  expect(Buffer.concat(sensitiveChunks).toString("utf8")).toContain("EUR 32000.00");
+  expect(Buffer.concat(sensitiveChunks).toString("utf8")).toContain("€32,000.00");
 
   await page.locator("#load-demo").click();
   await expect(page.locator("#owner-name")).toHaveText("Alex Example");

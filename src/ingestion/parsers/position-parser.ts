@@ -4,19 +4,27 @@ import type {
   CareerFormat,
   CareerRecord,
   DatePrecision,
+  DescriptionKey,
+  PdfLanguage,
   RecordCategory
 } from "../../domain/types";
+import {
+  matchMappedValue,
+  normalizeTerm,
+  PDF_LANGUAGE_PROFILES,
+  type PdfLanguageProfile
+} from "../language-profiles";
 import type { ExtractedPdfPage, PdfCareerParser, PdfTextItem } from "../types";
 
 const DATE_PATTERN = /^\d{2}\/\d{2}\/\d{4}$/;
-const FINANCIAL_HEADERS = ["SALARY", "PREMIUM", "EARLY HOLIDAY PAY"] as const;
-const ALLOWED_HEADER =
-  /^(?:FROM|TO|BETWEEN|AND|NUMBER|EMPLOYER|DESCRIPTION|WORK(?: TIME)?|TIME|PERIOD|SALARY|PREMIUM|EARLY(?: HOLIDAY PAY)?|HOLIDAY|PAY)$/i;
+const PAGE_MARKER_PATTERN = /^\p{L}+\s+\d+\s*\/\s*\d+$/u;
+const PAGE_HEADER_MIN_CENTER = 780;
 
 interface TextLine {
   page: number;
   text: string;
   items: PdfTextItem[];
+  center: number;
 }
 
 interface TableColumn {
@@ -25,7 +33,13 @@ interface TableColumn {
 }
 
 interface FinancialColumn extends TableColumn {
+  canonicalKey: string;
   label: string;
+}
+
+interface FinancialContinuation {
+  columnKey: string;
+  text: string;
 }
 
 interface CareerTable {
@@ -35,7 +49,7 @@ interface CareerTable {
   precision: DatePrecision;
   columns: TableColumn[];
   financialColumns: FinancialColumn[];
-  consumeEarlyHolidayPayContinuation: boolean;
+  financialContinuations: FinancialContinuation[];
   fields: Map<string, string[]>;
 }
 
@@ -48,6 +62,19 @@ function clean(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+function sentenceCase(text: string): string {
+  const lower = text.toLocaleLowerCase();
+  return lower ? lower[0]!.toLocaleUpperCase() + lower.slice(1) : lower;
+}
+
+function parserError(message: string, code: string): Error {
+  const error = new Error(`${message} [${code}]`) as Error & {
+    diagnosticCode?: string;
+  };
+  error.diagnosticCode = code;
+  return error;
+}
+
 function linesFor(page: ExtractedPdfPage): TextLine[] {
   const lines: Array<{
     center: number;
@@ -55,7 +82,12 @@ function linesFor(page: ExtractedPdfPage): TextLine[] {
     items: PdfTextItem[];
   }> = [];
   const items = page.items.filter(
-    (item) => item.str.trim() && !/^Page\s+\d+\s*\/\s*\d+$/i.test(item.str.trim())
+    (item) =>
+      item.str.trim() &&
+      !(
+        PAGE_MARKER_PATTERN.test(item.str.trim()) &&
+        item.y + item.height / 2 > PAGE_HEADER_MIN_CENTER
+      )
   );
 
   for (const item of [...items].sort(
@@ -79,6 +111,7 @@ function linesFor(page: ExtractedPdfPage): TextLine[] {
     const lineItems = [...line.items].sort((left, right) => left.x - right.x);
     return {
       page: page.number,
+      center: line.center,
       items: lineItems,
       text: clean(lineItems.map((item) => item.str).join(" "))
     };
@@ -86,32 +119,39 @@ function linesFor(page: ExtractedPdfPage): TextLine[] {
 }
 
 function columnPosition(items: PdfTextItem[], label: string): number | undefined {
-  const exact = items.find((item) => clean(item.str).toUpperCase() === label);
+  const normalizedLabel = normalizeTerm(label);
+  const exact = items.find((item) => normalizeTerm(item.str) === normalizedLabel);
   if (exact) return exact.x;
 
   for (let start = 0; start < items.length; start++) {
     let value = "";
     for (let end = start; end < items.length; end++) {
-      value = clean(`${value} ${items[end]?.str ?? ""}`);
-      const normalized = value.toUpperCase();
-      if (normalized === label) return items[start]?.x;
-      if (!label.startsWith(normalized)) break;
+      value = normalizeTerm(`${value} ${items[end]?.str ?? ""}`);
+      if (value === normalizedLabel) return items[start]?.x;
+      if (!normalizedLabel.startsWith(value)) break;
     }
   }
   return undefined;
 }
 
-function isFinancialHeaderFragment(value: string): boolean {
-  const normalized = clean(value).toUpperCase();
-  return (
-    (normalized.includes("EARLY") && normalized.includes("DAY")) ||
-    FINANCIAL_HEADERS.some(
-      (header) =>
-        header === normalized ||
-        header.startsWith(`${normalized} `) ||
-        header.endsWith(` ${normalized}`) ||
-        header.includes(` ${normalized} `)
-    )
+function repeatedTopPageText(pages: ExtractedPdfPage[]): Set<string> {
+  const pageNumbers = new Map<string, Set<number>>();
+
+  for (const page of pages) {
+    for (const line of linesFor(page)) {
+      if (line.center <= PAGE_HEADER_MIN_CENTER || line.items.length !== 1) continue;
+      const text = normalizeTerm(line.text);
+      if (!text || /^\d{4}$/.test(text)) continue;
+      const occurrences = pageNumbers.get(text) ?? new Set<number>();
+      occurrences.add(page.number);
+      pageNumbers.set(text, occurrences);
+    }
+  }
+
+  return new Set(
+    [...pageNumbers]
+      .filter(([, occurrences]) => occurrences.size >= 2)
+      .map(([text]) => text)
   );
 }
 
@@ -124,10 +164,55 @@ function uniqueColumns(columns: TableColumn[]): TableColumn[] {
     );
 }
 
+function termMatches(item: PdfTextItem, term: string): boolean {
+  return normalizeTerm(item.str) === normalizeTerm(term);
+}
+
+function mappedDescriptions(
+  text: string,
+  profile: PdfLanguageProfile
+): DescriptionKey[] {
+  return profile.descriptions
+    .filter(({ pattern }) => pattern.test(text))
+    .map(({ key }) => key);
+}
+
+function uniqueMappedDescriptions(
+  text: string,
+  profile: PdfLanguageProfile
+): DescriptionKey[] {
+  const keys = mappedDescriptions(text, profile);
+  return keys.length > 0 ? Array.from(new Set(keys)) : ["unknown"];
+}
+
+function profileAllowedHeader(item: PdfTextItem, profile: PdfLanguageProfile): boolean {
+  const terms = [
+    profile.from,
+    profile.to,
+    profile.between,
+    profile.and,
+    profile.number,
+    profile.employer,
+    profile.description,
+    profile.workTime,
+    ...profile.financialHeaders.flatMap((header) => header.aliases)
+  ];
+  const normalized = normalizeTerm(item.str);
+  return terms.some(
+    (term) =>
+      normalizeTerm(term) === normalized ||
+      normalizeTerm(term).split(" ").includes(normalized) ||
+      normalized
+        .split(" ")
+        .every((part) => normalizeTerm(term).split(" ").includes(part))
+  );
+}
+
 function parsePages(
   pages: ExtractedPdfPage[],
   filename: string,
-  format: CareerFormat
+  format: CareerFormat,
+  profile: PdfLanguageProfile
 ): CareerDataset {
   const summaries = new Map<number, AnnualSummary>();
   const records: CareerRecord[] = [];
@@ -138,6 +223,7 @@ function parsePages(
   let table: CareerTable | null = null;
   let annualFlags: AnnualFlags | null = null;
   let dateTokens = 0;
+  const repeatedPageHeaders = repeatedTopPageText(pages);
 
   const finishFlags = () => {
     if (!annualFlags) return;
@@ -145,6 +231,9 @@ function parsePages(
     if (!summary) return;
     const flags = clean(annualFlags.text.join(" ")).split(/,\s*/).filter(Boolean);
     summary.flags = Array.from(new Set([...summary.flags, ...flags]));
+    summary.flagKeys = summary.flags.map((flag) =>
+      uniqueMappedDescriptions(flag, profile)
+    );
     annualFlags = null;
   };
 
@@ -163,9 +252,16 @@ function parsePages(
     };
 
     if (!DATE_PATTERN.test(fromText) || !DATE_PATTERN.test(toText) || !body) {
-      fail(
-        "a career row has missing or unrecognised date/description fields; no partial timeline was imported"
+      const missing = [
+        !DATE_PATTERN.test(fromText) ? "from" : null,
+        !DATE_PATTERN.test(toText) ? "to" : null,
+        !body ? "body" : null
+      ].filter(Boolean);
+      const error = parserError(
+        "a career row has missing or unrecognised date/description fields; no partial timeline was imported",
+        `row-missing-${missing.join("-")}`
       );
+      throw error;
     }
 
     const toIso = (value: string) => value.split("/").reverse().join("-");
@@ -175,30 +271,56 @@ function parsePages(
       rowCategory === "leave"
         ? body
         : rowCategory === "financial"
-          ? "Additional financial information"
-          : "Activity";
-    if (
-      rowCategory === "employment" &&
-      /^STUDENT WORK\s*[-\u2013\u2014:]/i.test(body)
-    ) {
+          ? sentenceCase(profile.financialSection)
+          : sentenceCase(profile.activitySection);
+    let descriptionKeys: DescriptionKey[];
+
+    if (rowCategory === "employment" && profile.studentMarker.test(body)) {
       rowCategory = "student";
-      employer = clean(body.replace(/^STUDENT WORK\s*[-\u2013\u2014:]?\s*/i, ""));
-      description = "STUDENT WORK";
+      employer = clean(body.replace(profile.studentMarker, ""));
+      description = body.match(profile.studentMarker)?.[0].trim() ?? "Student work";
+      descriptionKeys = ["studentWork"];
       if (!employer) fail("the student-work employer is missing");
+    } else if (rowCategory === "employment") {
+      descriptionKeys = ["activity"];
+    } else if (rowCategory === "financial") {
+      descriptionKeys = ["additionalFinancialInformation"];
+    } else {
+      descriptionKeys = uniqueMappedDescriptions(description, profile);
     }
 
-    const count = /^(\d+)\s+days?$/i.exec(period);
+    const count = profile.dayPattern.exec(period);
     if (table.precision === "counted" && !count) {
-      fail("the reporting-window day count is missing or unrecognised");
+      throw parserError(
+        "the reporting-window day count is missing or unrecognised",
+        "row-count-missing"
+      );
     }
     if (table.precision === "interval" && rowCategory !== "financial" && !period) {
-      fail("the interval's period label is missing");
+      throw parserError("the interval's period label is missing", "row-period-missing");
     }
 
     const financialDetails = table.financialColumns.flatMap((column) => {
       const amount = fields[column.key];
-      return amount ? [{ label: column.label, amount }] : [];
+      return amount
+        ? [
+            {
+              key: column.canonicalKey as
+                | "salary"
+                | "premium"
+                | "benefitsInKind"
+                | "earlyHolidayPay"
+                | "other",
+              label: column.label,
+              amount
+            }
+          ]
+        : [];
     });
+    const workTimeKey = matchMappedValue(workTime, profile.workTimes) ?? "unknown";
+    const workTimeRatio =
+      /\d+\s*\/\s*\d+/.exec(workTime)?.[0]?.replace(/\s+/g, "") ?? null;
+    const periodLabelKey = profile.fullPeriod.test(period) ? "fullPeriod" : "unknown";
     const prefix =
       rowCategory === "employment"
         ? "work"
@@ -208,18 +330,24 @@ function parsePages(
     const key = `${table.year}-${prefix}`;
     const ordinal = (counters.get(key) ?? 0) + 1;
     counters.set(key, ordinal);
-    const record: CareerRecord = {
+    records.push({
       id: `${key}-${ordinal}`,
       year: table.year,
       category: rowCategory,
       employer,
       description,
+      descriptionKey: descriptionKeys[0] ?? "unknown",
+      descriptionKeys,
       from: toIso(fromText),
       to: toIso(toText),
       precision: table.precision,
       reportedDays: table.precision === "counted" ? Number(count?.[1]) : null,
       workTime: workTime || null,
+      workTimeKey,
+      workTimeRatio,
       periodLabel: table.precision === "interval" && period ? period : null,
+      periodLabelKey:
+        table.precision === "interval" && period ? periodLabelKey : "unknown",
       page: table.page,
       notes:
         financialDetails.length > 0
@@ -230,168 +358,233 @@ function parsePages(
             ? ["The source supplies no financial amount or payment type."]
             : [],
       financialDetails
-    };
-    records.push(record);
+    });
     table = null;
   };
 
   for (const page of pages) {
     for (const line of linesFor(page)) {
       dateTokens += (line.text.match(/\d{2}\/\d{2}\/\d{4}/g) ?? []).length;
-      const title = /^CAREER HISTORY OF\s+(.+)$/i.exec(line.text);
-      if (title?.[1]) {
-        if (person && person.toLowerCase() !== title[1].toLowerCase()) {
+      const exactTitle =
+        line.items.length === 1 ? profile.titleFromLine(line.text) : null;
+      const titleWords = line.text.trim().split(/\s+/);
+      const repeatedPageHeader =
+        line.items.length === 1 &&
+        line.center > PAGE_HEADER_MIN_CENTER &&
+        (line.items[0]?.height ?? 0) < 11 &&
+        repeatedPageHeaders.has(normalizeTerm(line.text));
+      const title =
+        exactTitle ??
+        (!repeatedPageHeader &&
+        line.items.length === 1 &&
+        (line.items[0]?.height ?? 0) >= 11 &&
+        line.center > 720 &&
+        titleWords.length >= 3
+          ? titleWords.slice(-2).join(" ")
+          : null);
+      if (title) {
+        if (person && person.toLocaleLowerCase() !== title.toLocaleLowerCase()) {
           throw new Error("The PDF contains different career-owner names");
         }
-        person = title[1];
+        person = title;
         continue;
       }
 
-      const annual = /^(\d{4})\s+STATUS:\s+(.+)$/i.exec(line.text);
-      if (annual?.[1] && annual[2]) {
+      const yearItem = line.items.find((item) => /^\d{4}$/.test(item.str.trim()));
+      const statusLabel = line.items.find(
+        (item) =>
+          termMatches(item, profile.statusLabel) ||
+          normalizeTerm(item.str).replace(/\s*:\s*.*$/, "") ===
+            normalizeTerm(profile.statusLabel)
+      );
+      if (yearItem && statusLabel) {
+        const labelLength = profile.statusLabel.length;
+        const combinedStatus = statusLabel.str
+          .slice(labelLength)
+          .replace(/^\s*:\s*/, "")
+          .trim();
+        const statusItem = line.items
+          .filter((item) => item !== yearItem && item !== statusLabel)
+          .sort((left, right) => left.x - right.x)[0];
+        const status = combinedStatus || (statusItem ? clean(statusItem.str) : "");
+        if (!status) {
+          throw new Error(`PDF page ${line.page}: the annual status value is missing`);
+        }
         finishTable();
         finishFlags();
-        currentYear = Number(annual[1]);
+        currentYear = Number(yearItem.str);
         category = null;
         const existing = summaries.get(currentYear);
-        if (existing && existing.status !== annual[2]) {
+        if (existing && existing.status !== status) {
           throw new Error(`Conflicting annual statuses for ${currentYear}`);
         }
         if (!existing) {
           summaries.set(currentYear, {
             year: currentYear,
-            status: annual[2],
+            status,
+            statusKey: profile.status[normalizeTerm(status)] ?? "unknown",
             page: line.page,
-            flags: []
+            flags: [],
+            flagKeys: []
           });
         }
         continue;
       }
 
-      const flags = /^INACTIVITY OR OTHER:\s*(.*)$/i.exec(line.text);
-      if (flags && currentYear !== null) {
+      const normalizedLine = normalizeTerm(line.text);
+      const normalizedInactivity = normalizeTerm(profile.inactivitySection);
+      const annualFlagPrefix = `${normalizedInactivity}:`;
+      if (normalizedLine.startsWith(annualFlagPrefix) && currentYear !== null) {
         finishFlags();
-        annualFlags = { year: currentYear, text: [flags[1] ?? ""] };
+        const colon = line.text.indexOf(":");
+        annualFlags = {
+          year: currentYear,
+          text: [colon >= 0 ? line.text.slice(colon + 1).trim() : ""]
+        };
         continue;
       }
 
-      if (
-        /^(EMPLOYEE|INACTIVITY OR OTHER|ACTIVITY|ADDITIONAL FINANCIAL INFORMATION)$/i.test(
-          line.text
-        )
-      ) {
+      const section = [
+        [profile.activitySection, "employment"],
+        [profile.inactivitySection, "leave"],
+        [profile.financialSection, "financial"]
+      ] as const;
+      const sectionHit = section.find(
+        ([label]) => normalizedLine === normalizeTerm(label)
+      );
+      if (normalizedLine === normalizeTerm(profile.employeeSection)) {
         finishTable();
         finishFlags();
-        const section = line.text.toUpperCase();
-        category =
-          section === "ACTIVITY"
-            ? "employment"
-            : section === "INACTIVITY OR OTHER"
-              ? "leave"
-              : section === "ADDITIONAL FINANCIAL INFORMATION"
-                ? "financial"
-                : null;
+        category = null;
         continue;
       }
+      if (sectionHit) {
+        finishTable();
+        finishFlags();
+        category = sectionHit[1];
+        continue;
+      }
+      if (repeatedPageHeader) continue;
 
-      const from = line.items.find((item) => /^(FROM|BETWEEN)$/i.test(item.str.trim()));
-      const to = line.items.find((item) => /^(TO|AND)$/i.test(item.str.trim()));
-      const body = line.items.find((item) =>
-        /^(EMPLOYER|DESCRIPTION)$/i.test(item.str.trim())
+      const intervalFrom = line.items.find((item) => termMatches(item, profile.from));
+      const countedFrom = line.items.find((item) => termMatches(item, profile.between));
+      const from = countedFrom ?? intervalFrom;
+      const to =
+        from === countedFrom
+          ? line.items.find((item) => termMatches(item, profile.and))
+          : line.items.find((item) => termMatches(item, profile.to));
+      const body = line.items.find(
+        (item) =>
+          termMatches(item, profile.employer) || termMatches(item, profile.description)
       );
       if (from && to && body) {
         finishTable();
         finishFlags();
         if (currentYear === null || category === null) {
-          throw new Error(
-            `PDF page ${line.page}: an unsupported career table was found`
+          throw parserError(
+            `PDF page ${line.page}: an unsupported career table was found`,
+            currentYear === null ? "table-year-missing" : "table-category-missing"
           );
         }
 
-        const number = line.items.find((item) => /^NUMBER$/i.test(item.str.trim()));
-        const work = line.items.find((item) =>
-          /^WORK(?: TIME)?$/i.test(item.str.trim())
-        );
-        const knownFinancialColumns: FinancialColumn[] = FINANCIAL_HEADERS.flatMap(
-          (label) => {
-            const x = columnPosition(line.items, label);
-            if (x === undefined) return [];
-            return [
-              {
-                key: `financial-${label.toLowerCase().replace(/\s+/g, "-")}`,
-                label,
-                x
-              }
-            ];
-          }
-        );
-        const additionalFinancialColumns: FinancialColumn[] =
-          format === "salary-premium"
-            ? line.items.flatMap((item, index) => {
-                const label = clean(item.str);
-                if (
-                  !label ||
-                  ALLOWED_HEADER.test(label) ||
-                  isFinancialHeaderFragment(label)
-                ) {
-                  return [];
-                }
-                return [
-                  {
-                    key: `financial-extra-${index}`,
-                    label,
-                    x: item.x
-                  }
-                ];
-              })
-            : [];
-        const financialColumns = [
-          ...knownFinancialColumns,
-          ...additionalFinancialColumns
-        ];
-        const wrappedEarlyHolidayHeader = line.items.find((item) => {
-          const text = clean(item.str).toUpperCase();
-          return (
-            text.includes("EARLY") && text.includes("DAY") && !text.includes("PAY")
+        const number = line.items.find((item) => termMatches(item, profile.number));
+        const work = line.items.find((item) => termMatches(item, profile.workTime));
+        const financialColumns: FinancialColumn[] = [];
+        const financialContinuations: FinancialContinuation[] = [];
+        for (const financialHeader of profile.financialHeaders) {
+          const aliases = [...financialHeader.aliases].sort(
+            (left, right) => right.length - left.length
           );
-        });
-        const hasEarlyHolidayPayColumn = financialColumns.some(
-          (column) => column.label === "EARLY HOLIDAY PAY"
-        );
-        const consumeEarlyHolidayPayContinuation =
-          format === "salary-premium" &&
-          wrappedEarlyHolidayHeader !== undefined &&
-          !hasEarlyHolidayPayColumn;
-        if (consumeEarlyHolidayPayContinuation) {
-          financialColumns.push({
-            key: "financial-early-holiday-pay",
-            label: "EARLY HOLIDAY PAY",
-            x: wrappedEarlyHolidayHeader.x
-          });
+          let matched = false;
+          for (const alias of aliases) {
+            const x = columnPosition(line.items, alias);
+            if (x === undefined) continue;
+            const key = `financial-${financialHeader.key}`;
+            const fullAlias = aliases.find((candidate) =>
+              normalizeTerm(candidate).startsWith(`${normalizeTerm(alias)} `)
+            );
+            financialColumns.push({
+              key,
+              canonicalKey: financialHeader.key,
+              label: fullAlias ?? alias,
+              x
+            });
+            if (fullAlias && normalizeTerm(fullAlias) !== normalizeTerm(alias)) {
+              financialContinuations.push({
+                columnKey: key,
+                text: normalizeTerm(fullAlias).slice(normalizeTerm(alias).length).trim()
+              });
+            }
+            matched = true;
+            break;
+          }
+          if (matched) continue;
+          for (const alias of aliases) {
+            const normalizedAlias = normalizeTerm(alias);
+            const partial = line.items.find((item) => {
+              const normalizedItem = normalizeTerm(item.str);
+              return (
+                normalizedAlias.length > normalizedItem.length &&
+                normalizedAlias.startsWith(`${normalizedItem} `)
+              );
+            });
+            if (!partial) continue;
+            const key = `financial-${financialHeader.key}`;
+            financialColumns.push({
+              key,
+              canonicalKey: financialHeader.key,
+              label: alias,
+              x: partial.x
+            });
+            financialContinuations.push({
+              columnKey: key,
+              text: normalizedAlias.slice(normalizeTerm(partial.str).length).trim()
+            });
+            break;
+          }
         }
+
         if (financialColumns.length > 0 && format !== "salary-premium") {
           throw new Error(
             `PDF page ${line.page}: financial columns require the salary/premium parser`
           );
         }
 
-        const counted = /^BETWEEN$/i.test(from.str.trim());
-        if (
-          to.str.trim().toUpperCase() !== (counted ? "AND" : "TO") ||
-          body.str.trim().toUpperCase() !==
-            (category === "leave" ? "DESCRIPTION" : "EMPLOYER")
-        ) {
+        const counted = from === countedFrom;
+        const expectedBody =
+          category === "leave" ? profile.description : profile.employer;
+        if (!termMatches(body, expectedBody)) {
           throw new Error(
             `PDF page ${line.page}: unsupported career table labels were found; no partial timeline was imported`
           );
         }
-        if (
-          format !== "salary-premium" &&
-          line.items.some((item) => !ALLOWED_HEADER.test(item.str.trim()))
-        ) {
+        const allKnown = line.items.every((item) =>
+          profileAllowedHeader(item, profile)
+        );
+        if (format !== "salary-premium" && !allKnown) {
           throw new Error(
             `PDF page ${line.page}: unsupported table columns were found; no partial timeline was imported`
           );
+        }
+        if (format === "salary-premium") {
+          for (const [index, item] of line.items.entries()) {
+            if (
+              profileAllowedHeader(item, profile) ||
+              financialContinuations.some((continuation) =>
+                normalizeTerm(item.str).startsWith(
+                  normalizeTerm(continuation.text.split(" ")[0] ?? "")
+                )
+              )
+            ) {
+              continue;
+            }
+            financialColumns.push({
+              key: `financial-other-${index}`,
+              canonicalKey: "other",
+              label: clean(item.str),
+              x: item.x
+            });
+          }
         }
 
         const columns = uniqueColumns([
@@ -412,24 +605,18 @@ function parsePages(
           precision: counted ? "counted" : "interval",
           columns,
           financialColumns,
-          consumeEarlyHolidayPayContinuation,
+          financialContinuations,
           fields: new Map(columns.map((column) => [column.key, []]))
         };
         continue;
       }
 
       if (table) {
-        if (
-          table.consumeEarlyHolidayPayContinuation &&
-          line.items.length === 1 &&
-          /^PAY$/i.test(line.items[0]?.str.trim() ?? "")
-        ) {
-          table.consumeEarlyHolidayPayContinuation = false;
-          continue;
-        }
-        if (line.items.some((item) => DATE_PATTERN.test(item.str.trim()))) {
-          table.consumeEarlyHolidayPayContinuation = false;
-        }
+        const continuation = table.financialContinuations.find(
+          (candidate) =>
+            normalizeTerm(line.text) === candidate.text && line.items.length <= 2
+        );
+        if (continuation) continue;
         for (const item of line.items) {
           let column = table.columns[0];
           if (!column) continue;
@@ -460,7 +647,7 @@ function parsePages(
   finishFlags();
   if (!person || summaries.size === 0) {
     throw new Error(
-      "No readable English mycareer.be career history was found. Scanned PDFs and other document formats are not supported"
+      "No readable supported mycareer.be career history was found. Scanned PDFs and other document formats are not supported"
     );
   }
   if (dateTokens !== records.length * 2) {
@@ -471,16 +658,15 @@ function parsePages(
 
   return {
     source: {
-      title: `Career history of ${person}`,
+      title: `${sentenceCase(profile.language)} career history of ${person}`,
       person,
       filename,
       publisher: "mycareer.be format",
       pages: pages.length,
       isDemo: false,
       format,
-      notes: [
-        "Imported from readable PDF text on this device. Names, employers, work-time wording, reported days, and page references are retained; no career continuity or unreported financial values are inferred."
-      ]
+      language: profile.language,
+      notes: []
     },
     years: Array.from(summaries.values()),
     records
@@ -488,21 +674,35 @@ function parsePages(
 }
 
 export class PositionPdfParser implements PdfCareerParser {
-  constructor(readonly format: CareerFormat) {}
+  private readonly profile: PdfLanguageProfile;
+
+  constructor(
+    readonly language: PdfLanguage,
+    readonly format: CareerFormat
+  ) {
+    this.profile = PDF_LANGUAGE_PROFILES[language];
+  }
 
   parse(pages: ExtractedPdfPage[], filename: string): CareerDataset {
-    return parsePages(pages, filename, this.format);
+    return parsePages(pages, filename, this.format, this.profile);
   }
 }
 
+export function createPdfParser(
+  language: PdfLanguage,
+  format: CareerFormat
+): PdfCareerParser {
+  return new PositionPdfParser(language, format);
+}
+
 export class StandardPdfParser extends PositionPdfParser {
-  constructor() {
-    super("standard");
+  constructor(language: PdfLanguage = "en") {
+    super(language, "standard");
   }
 }
 
 export class SalaryPremiumPdfParser extends PositionPdfParser {
-  constructor() {
-    super("salary-premium");
+  constructor(language: PdfLanguage = "en") {
+    super(language, "salary-premium");
   }
 }

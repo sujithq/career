@@ -1,4 +1,5 @@
 import type { CareerDataset, CareerFormat } from "../domain/types";
+import type { PdfLanguage } from "../domain/types";
 
 export interface PdfTextItem {
   str: string;
@@ -19,6 +20,7 @@ export interface ExtractedPdfDocument {
 
 export interface PdfReadProgress {
   message: string;
+  code?: "reading" | "page" | "validating";
   current: number;
   total: number;
 }
@@ -30,10 +32,15 @@ export interface PdfReader {
 }
 
 export interface PdfFormatDetector {
-  detect(pages: ExtractedPdfPage[]): CareerFormat;
+  detect(pages: ExtractedPdfPage[], language?: PdfLanguage): CareerFormat;
+}
+
+export interface PdfLanguageDetector {
+  detect(pages: ExtractedPdfPage[]): PdfLanguage;
 }
 
 export interface PdfCareerParser {
   readonly format: CareerFormat;
+  readonly language: PdfLanguage;
   parse(pages: ExtractedPdfPage[], filename: string): CareerDataset;
 }

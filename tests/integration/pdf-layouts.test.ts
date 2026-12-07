@@ -73,10 +73,14 @@ describe("English mycareer.be layouts", () => {
       from: "2024-01-01",
       to: "2024-12-31"
     });
-    expect(finance?.financialDetails).toEqual([
-      { label: "SALARY", amount: "EUR 32000.00" },
-      { label: "PREMIUM", amount: "EUR 1250.50" },
-      { label: "EARLY HOLIDAY PAY", amount: "EUR 300.00" }
+    expect(finance?.financialDetails).toMatchObject([
+      { key: "salary", label: "SALARY", amount: "EUR 32000.00" },
+      { key: "premium", label: "PREMIUM", amount: "EUR 1250.50" },
+      {
+        key: "earlyHolidayPay",
+        label: "EARLY HOLIDAY PAY",
+        amount: "EUR 300.00"
+      }
     ]);
   });
 
@@ -99,10 +103,12 @@ describe("English mycareer.be layouts", () => {
 
     const model = parse(pages, "redacted-financial-regression.pdf");
     const finance = model.records.find((record) => record.category === "financial");
-    expect(finance?.financialDetails).toContainEqual({
-      label: "OTHER FINANCIAL FIELD",
-      amount: "SYNTHETIC REDACTED VALUE"
-    });
+    expect(finance?.financialDetails).toContainEqual(
+      expect.objectContaining({
+        label: "OTHER FINANCIAL FIELD",
+        amount: "SYNTHETIC REDACTED VALUE"
+      })
+    );
   });
 
   it("reconstructs a split early-holiday-pay header as one field", () => {
@@ -119,10 +125,12 @@ describe("English mycareer.be layouts", () => {
 
     const model = parse(pages, "split-financial-header.synthetic.pdf");
     const finance = model.records.find((record) => record.category === "financial");
-    expect(finance?.financialDetails).toContainEqual({
-      label: "EARLY HOLIDAY PAY",
-      amount: "EUR 300.00"
-    });
+    expect(finance?.financialDetails).toContainEqual(
+      expect.objectContaining({
+        label: "EARLY HOLIDAY PAY",
+        amount: "EUR 300.00"
+      })
+    );
   });
 
   it("reconstructs a wrapped early-holiday-pay header continuation", () => {
@@ -139,9 +147,11 @@ describe("English mycareer.be layouts", () => {
 
     const model = parse(pages, "wrapped-financial-header.synthetic.pdf");
     const finance = model.records.find((record) => record.category === "financial");
-    expect(finance?.financialDetails).toContainEqual({
-      label: "EARLY HOLIDAY PAY",
-      amount: "EUR 300.00"
-    });
+    expect(finance?.financialDetails).toContainEqual(
+      expect.objectContaining({
+        label: "EARLY HOLIDAY PAY",
+        amount: "EUR 300.00"
+      })
+    );
   });
 });

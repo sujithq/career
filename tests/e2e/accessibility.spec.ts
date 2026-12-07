@@ -13,26 +13,44 @@ async function expectNoAxeViolations(page: Page): Promise<void> {
   ).toEqual([]);
 }
 
-test("demo, dialog, imported, and sensitive financial states are accessible", async ({
+for (const locale of ["en-GB", "nl-BE", "fr-BE", "de-BE"]) {
+  test(`${locale} demo and source guide are accessible`, async ({
+    browserName,
+    page
+  }) => {
+    test.skip(
+      browserName === "firefox",
+      "axe-core crashes the Firefox page in Playwright"
+    );
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("data-timeline-ready", "true");
+    await page.locator("#app-language").selectOption(locale);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expectNoAxeViolations(page);
+    await page.locator("#open-guide").click();
+    await expect(page.locator("#source-dialog")).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.keyboard.press("Escape");
+  });
+}
+
+test("imported and sensitive financial states are accessible", async ({
+  browserName,
   page
 }) => {
+  test.skip(
+    browserName === "firefox",
+    "axe-core crashes the Firefox page in Playwright"
+  );
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-timeline-ready", "true");
-  await expectNoAxeViolations(page);
-
-  await page.locator("#open-guide").click();
-  await expect(page.locator("#source-dialog")).toBeVisible();
-  await expectNoAxeViolations(page);
-  await page.keyboard.press("Escape");
-
+  await page.locator("#app-language").selectOption("de-BE");
   await page.locator("#pdf-upload").setInputFiles({
     name: financialFixture.filename,
     mimeType: "application/pdf",
     buffer: syntheticPdf(financialFixture.pages)
   });
-  await expect(page.locator("#import-status")).toContainText(
-    "Imported financial-layout.synthetic.pdf"
-  );
+  await expect(page.locator("#import-status")).toContainText("importiert");
   await expectNoAxeViolations(page);
 
   const financialCard = page.locator('.record-card[data-category="financial"]').first();
@@ -50,13 +68,14 @@ test("mobile targets, keyboard operation, and 200 percent reflow remain usable",
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-timeline-ready", "true");
+  await page.locator("#app-language").selectOption("nl-BE");
   const touchWidths = await page
     .locator(".overview-year")
     .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
   expect(touchWidths.every((width) => width >= 24)).toBe(true);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.getByLabel("Import career PDF")).toBeAttached();
+  await expect(page.getByLabel("Loopbaan-PDF importeren")).toBeAttached();
   await page.setViewportSize({ width: 720, height: 900 });
 
   await page.locator("#open-guide").focus();
